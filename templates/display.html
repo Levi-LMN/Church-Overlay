@@ -741,6 +741,46 @@
             0%,100% { box-shadow: 0 0 20px rgba(var(--accent-rgb),0.3); }
             50%     { box-shadow: 0 0 40px rgba(var(--accent-rgb),0.6); }
         }
+        @keyframes entry-drift-in { from { opacity: 0; transform: translate(90px, -28px) scale(.96); } }
+        .anim-drift-in .overlay-content {
+            animation: entry-drift-in var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-float-up { 0% { opacity: 0; transform: translateY(80px) scale(.92); } 70% { transform: translateY(-7px); } }
+        .anim-float-up .overlay-content {
+            animation: entry-float-up var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-diagonal-wipe { from { clip-path: polygon(0 0, 0 0, -40% 100%, 0 100%); } to { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); } }
+        .anim-diagonal-wipe .overlay-content {
+            animation: entry-diagonal-wipe var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-center-wipe { from { clip-path: inset(50% 0); } to { clip-path: inset(0); } }
+        .anim-center-wipe .overlay-content {
+            animation: entry-center-wipe var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-curtains { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+        .anim-curtains .overlay-content {
+            animation: entry-curtains var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-swing-in { 0% { opacity: 0; transform: perspective(850px) rotateX(-90deg); } 65% { transform: perspective(850px) rotateX(10deg); } }
+        .anim-swing-in .overlay-content {
+            animation: entry-swing-in var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-roll-in { from { opacity: 0; transform: translateX(-65%) rotate(-14deg); } }
+        .anim-roll-in .overlay-content {
+            animation: entry-roll-in var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-spring-up { 0% { opacity: 0; transform: scale(.75,.15); } 55% { transform: scale(.96,1.12); } 78% { transform: scale(1.02,.94); } }
+        .anim-spring-up .overlay-content {
+            animation: entry-spring-up var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-diamond-in { from { clip-path: polygon(50% 50%,50% 50%,50% 50%,50% 50%); } to { clip-path: polygon(50% -50%,150% 50%,50% 150%,-50% 50%); } }
+        .anim-diamond-in .overlay-content {
+            animation: entry-diamond-in var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
+        @keyframes entry-focus-pull { from { opacity: 0; filter: blur(16px); transform: scale(1.18); } }
+        .anim-focus-pull .overlay-content {
+            animation: entry-focus-pull var(--anim-duration, 1s) cubic-bezier(.2,.7,.25,1) backwards;
+        }
     </style>
 </head>
 <body>
@@ -835,6 +875,16 @@
         'word-by-word':    { cls: 'anim-word-by-word',    base_ms:    0 },
         'letter-drop':     { cls: 'anim-letter-drop',     base_ms:    0 },
         'scramble':        { cls: 'anim-scramble',        base_ms:    0 },
+        'drift-in': { cls: 'anim-drift-in', base_ms: 1100 },
+        'float-up': { cls: 'anim-float-up', base_ms: 1100 },
+        'diagonal-wipe': { cls: 'anim-diagonal-wipe', base_ms: 1100 },
+        'center-wipe': { cls: 'anim-center-wipe', base_ms: 1100 },
+        'curtains': { cls: 'anim-curtains', base_ms: 1100 },
+        'swing-in': { cls: 'anim-swing-in', base_ms: 1100 },
+        'roll-in': { cls: 'anim-roll-in', base_ms: 1100 },
+        'spring-up': { cls: 'anim-spring-up', base_ms: 1100 },
+        'diamond-in': { cls: 'anim-diamond-in', base_ms: 1100 },
+        'focus-pull': { cls: 'anim-focus-pull', base_ms: 1100 },
         // ── No animation ─────────────────────────────────────────
         'none':            { cls: 'anim-none',            base_ms:    0 },
     };
@@ -863,17 +913,30 @@
     let currentState    = null;
     let currentVersion  = -1;
 
-    // Rotation: chained setTimeout (so typewriter always completes first)
-    let rotationTimer   = null;
-    let rotationAborted = false;   // set true to cancel the current chain
-
-    // Auto show/hide cycle
-    let cycleDisplayTimer = null;
-    let cycleHideTimer    = null;
-    let cycleRunning      = false;
-
-    // Typewriter
     let twTimeouts = [];
+    const timers = new Set();
+    function later(fn, ms) {
+        const id = setTimeout(() => {
+            timers.delete(id);
+            fn();
+        }, ms);
+        timers.add(id);
+        return id;
+    }
+
+    function cancelScene() {
+        timers.forEach(id => clearTimeout(id));
+        timers.clear();
+        clearTwTimeouts();
+        stopTicker();
+        sceneActive = false;
+        clearAnimClasses();
+        clearInlineStyles();
+        for (const el of [churchInfo, mainTitle, subtitle, bibleVerse]) {
+            el.style.opacity = '';
+            el.classList.remove('tw-active', 'tw-done');
+        }
+    }
 
     // Scene-switch guard
     let sceneActive = false;
@@ -1020,7 +1083,7 @@
         '__scramble__', '__glitch__', '__wave__', '__stamp__'
     ]);
 
-    function tickerPlayJS(mode, text, speed) {
+    function tickerPlayJS(mode, text, speed, done) {
         secondaryMsg.textContent = '';
         secondaryMsg.style.display = 'block';
         secondaryMsg.style.opacity = '1';
@@ -1033,9 +1096,9 @@
                 if (i <= text.length) {
                     secondaryMsg.textContent = text.slice(0, i);
                     i++;
-                    tickerTimer = setTimeout(step, speed);
+                    tickerTimer = later(step, speed);
                 } else {
-                    secondaryMsg.classList.add('tw-done');
+                    secondaryMsg.classList.add('tw-done'); done();
                 }
             };
             step();
@@ -1051,14 +1114,15 @@
                     built += (i > 0 ? ' ' : '') + words[i];
                     secondaryMsg.textContent = built;
                     i++;
-                    tickerTimer = setTimeout(step, speed * 3.5);
-                }
+                    tickerTimer = later(step, speed * 3.5);
+                } else done();
             };
             step();
 
         } else if (mode === '__letter-drop__') {
             secondaryMsg.className = 'secondary-msg';
             secondaryMsg.innerHTML = '';
+            later(done, text.length * speed * 0.8 + 450);
             [...text].forEach((ch, i) => {
                 const span = document.createElement('span');
                 span.className = 'letter-drop-char';
@@ -1079,8 +1143,8 @@
                     return ch === ' ' ? ' ' : chars[Math.floor(Math.random() * chars.length)];
                 }).join('');
                 iterations++;
-                if (iterations <= maxIter) tickerTimer = setTimeout(step, speed * 0.6);
-                else secondaryMsg.textContent = text;
+                if (iterations <= maxIter) tickerTimer = later(step, speed * 0.6);
+                else { secondaryMsg.textContent = text; done(); }
             };
             step();
 
@@ -1088,16 +1152,21 @@
             secondaryMsg.className = 'secondary-msg';
             secondaryMsg.textContent = text;
             secondaryMsg.style.animation = 'glitch 1.4s ease forwards';
-            setTimeout(() => {
-                if (secondaryMsg) { secondaryMsg.style.animation = ''; secondaryMsg.textContent = text; }
+            later(() => {
+                if (secondaryMsg) { secondaryMsg.style.animation = ''; secondaryMsg.textContent = text; done(); }
             }, 1500);
 
         } else if (mode === '__wave__') {
             secondaryMsg.className = 'secondary-msg tk-wave';
             const words = text.split(' ');
-            secondaryMsg.innerHTML = words.map((w, i) =>
-                `<span class="tk-word" style="animation-delay:${i * 0.1}s">${w}</span>`
-            ).join(' ');
+            words.forEach((word, i) => {
+                const span = document.createElement('span');
+                span.className = 'tk-word';
+                span.style.animationDelay = (i * 0.1) + 's';
+                span.textContent = word;
+                secondaryMsg.append(span, ' ');
+            });
+            later(done, words.length * 100 + 500);
             secondaryMsg.classList.add('tk-visible');
 
         } else if (mode === '__stamp__') {
@@ -1109,6 +1178,7 @@
             secondaryMsg.style.transition = 'transform 0.25s cubic-bezier(0.22,1,0.36,1), opacity 0.2s ease';
             secondaryMsg.style.transform = 'scale(1)';
             secondaryMsg.style.opacity = '1';
+            later(done, 250);
         }
     }
 
@@ -1117,7 +1187,7 @@
     function stopTicker() {
         tickerRunning = false;
         if (tickerTimer) { clearTimeout(tickerTimer); tickerTimer = null; }
-        // Snap secondary hidden
+        secondaryMsg.removeAttribute('style');
         secondaryMsg.className = 'secondary-msg';
         secondaryMsg.style.display = 'none';
         secondaryMsg.textContent = '';
@@ -1141,9 +1211,10 @@
         if (primaryBlock) {
             primaryBlock.style.transition = 'opacity 0.25s ease';
             primaryBlock.style.opacity = '0';
-            setTimeout(() => { if (primaryBlock) primaryBlock.style.display = 'none'; }, 260);
+            later(() => { if (primaryBlock) primaryBlock.style.display = 'none'; }, 260);
         }
 
+        secondaryMsg.removeAttribute('style');
         // Adaptive font size
         const len = text.length;
         let fs;
@@ -1155,49 +1226,26 @@
         secondaryMsg.style.fontSize = fs;
         secondaryMsg.style.color = mainTitle.style.color || '#ffffff';
 
-        if (isJSMode) {
-            // JS-driven: tickerPlayJS handles display itself
-            tickerPlayJS(enterMode, text, twSpeed || 60);
-
-            // Hold, then exit
-            tickerTimer = setTimeout(() => {
-                if (!tickerRunning) return;
+        function hold() {
+            tickerTimer = later(() => {
                 secondaryMsg.style.transition = 'opacity 0.4s ease';
-                secondaryMsg.style.opacity = '0';
-                tickerTimer = setTimeout(() => {
+                secondaryMsg.classList.remove('tk-visible');
+                secondaryMsg.classList.add('tk-exit');
+                tickerTimer = later(() => {
                     secondaryMsg.style.display = 'none';
-                    secondaryMsg.style.opacity = '';
-                    secondaryMsg.style.transition = '';
-                    secondaryMsg.innerHTML = '';
-                    secondaryMsg.textContent = '';
-                    if (onDone) onDone();
+                    onDone();
                 }, 420);
             }, holdMs);
-
+        }
+        if (isJSMode) {
+            tickerPlayJS(enterMode, text, twSpeed || 60, hold);
         } else {
-            // CSS-transition based
             secondaryMsg.className = 'secondary-msg ' + enterMode;
             secondaryMsg.textContent = text;
             secondaryMsg.style.display = 'block';
-
-            // Force reflow then transition to visible
             secondaryMsg.getBoundingClientRect();
-            secondaryMsg.style.transition = 'opacity 0.55s ease, transform 0.55s cubic-bezier(0.16,1,0.3,1), filter 0.55s ease, clip-path 0.55s ease';
             secondaryMsg.classList.add('tk-visible');
-
-            // Hold, then exit
-            tickerTimer = setTimeout(() => {
-                if (!tickerRunning) return;
-                secondaryMsg.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-                secondaryMsg.classList.remove('tk-visible');
-                secondaryMsg.classList.add('tk-exit');
-
-                tickerTimer = setTimeout(() => {
-                    secondaryMsg.classList.remove('tk-exit');
-                    secondaryMsg.style.display = 'none';
-                    if (onDone) onDone();
-                }, 420);
-            }, holdMs);
+            tickerTimer = later(hold, 550);
         }
     }
 
@@ -1217,12 +1265,12 @@
         if (msgs.length === 0) return;
 
         // Sort by sort_order
-        tickerMessages = [...msgs].sort((a, b) => a.sort_order - b.sort_order);
+        tickerMessages = msgs.filter(m => m.text?.trim()).sort((a, b) => a.sort_order - b.sort_order);
+        if (!tickerMessages.length) return;
         tickerIndex    = 0;
         tickerRunning  = true;
 
-        const globalDelay    = (s.ticker_delay  || 4)  * 1000;
-        const globalDuration = (s.ticker_duration || 6) * 1000;
+        const globalDelay    = (s.ticker_delay  ?? 4)  * 1000;
         const globalEnter    = s.ticker_enter_animation || 'fade-in';
         const globalExit     = s.ticker_exit_animation  || 'fade-out-exit';
         const endBehavior    = s.ticker_end_behavior    || 'loop';
@@ -1232,37 +1280,18 @@
             if (!tickerRunning) return;
 
             if (tickerIndex >= tickerMessages.length) {
-                // End of cycle
-                if (endBehavior === 'loop') {
-                    tickerIndex = 0;
-                    // Short pause before looping — primary stays hidden, no flash
-                    tickerTimer = setTimeout(runNext, 600);
-                } else if (endBehavior === 'main') {
-                    // Restore primary subtitle, stop ticker
-                    tickerRunning = false;
-                    if (primaryBlock) {
-                        primaryBlock.style.display = 'block';
-                        primaryBlock.style.opacity = '0';
-                        primaryBlock.getBoundingClientRect();
-                        primaryBlock.style.transition = 'opacity 0.4s ease';
-                        primaryBlock.style.opacity = '1';
-                        setTimeout(() => { if (primaryBlock) primaryBlock.style.transition = ''; }, 420);
-                    }
-                } else {
-                    // 'once' — hide secondary, keep primary hidden (played once, done)
-                    tickerRunning = false;
-                    secondaryMsg.style.display = 'none';
-                    // Also restore primary so the overlay isn't blank
-                    if (primaryBlock) {
-                        primaryBlock.style.display = 'block';
-                        primaryBlock.style.opacity = '0';
-                        primaryBlock.getBoundingClientRect();
-                        primaryBlock.style.transition = 'opacity 0.4s ease';
-                        primaryBlock.style.opacity = '1';
-                        setTimeout(() => { if (primaryBlock) primaryBlock.style.transition = ''; }, 420);
-                    }
+                if (endBehavior !== 'loop') {
+                    stopTicker();
+                    return;
                 }
-                return;
+                tickerIndex = 0;
+                // A zero delay means continuous messages without a flash of the title.
+                if (globalDelay > 0) {
+                    stopTicker();
+                    tickerRunning = true;
+                    tickerTimer = later(runNext, globalDelay);
+                    return;
+                }
             }
 
             const msg       = tickerMessages[tickerIndex];
@@ -1273,12 +1302,12 @@
             tickerShowOne(msg.text, enterAnim, exitAnim, holdMs, () => {
                 if (!tickerRunning) return;
                 tickerIndex++;
-                tickerTimer = setTimeout(runNext, 180);
+                runNext();
             }, twSpeed);
         }
 
         // Wait for initial delay before first message
-        tickerTimer = setTimeout(runNext, globalDelay);
+        tickerTimer = later(runNext, globalDelay);
     }
 
     function getAllAnimClasses() {
@@ -1345,7 +1374,7 @@
             function tick() {
                 if (i < text.length) {
                     el.textContent += text.charAt(i++);
-                    twTimeouts.push(setTimeout(tick, msPerChar));
+                    twTimeouts.push(later(tick, msPerChar));
                 } else {
                     el.classList.remove('tw-active');
                     el.classList.add('tw-done');
@@ -1437,13 +1466,9 @@
         // hide all, then scramble each with slight stagger
         items.forEach(({ el }) => { el.style.opacity = '0'; el.style.display = el.style.display || 'block'; });
 
-        await new Promise(r => setTimeout(r, 50));
-        for (const { el, text } of items) {
-            el.textContent = text; // restore original (hidden) so scramble knows target
-            scrambleElement(el, text, durMs); // fire without awaiting — run in parallel
-        }
-        // Wait for the longest scramble to finish
-        await new Promise(r => setTimeout(r, durMs + 100));
+        await new Promise(r => later(r, 50));
+        // The minimum step count and browser throttling can extend the actual duration.
+        await Promise.all(items.map(({ el, text }) => scrambleElement(el, text, durMs)));
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -1470,16 +1495,16 @@
             function showNext() {
                 if (i >= spans.length) {
                     el.classList.add('tw-done');
-                    el.innerHTML = text;
+                    el.textContent = text;
                     resolve();
                     return;
                 }
                 spans[i].style.opacity = '1';
                 spans[i].style.transform = 'scale(1) translateY(0)';
                 i++;
-                twTimeouts.push(setTimeout(showNext, msPerWord));
+                twTimeouts.push(later(showNext, msPerWord));
             }
-            twTimeouts.push(setTimeout(showNext, 40));
+            twTimeouts.push(later(showNext, 40));
         });
     }
 
@@ -1500,7 +1525,7 @@
             items.push({ el: bibleVerse, text: bibleVerse.textContent });
 
         items.forEach(({ el }) => { el.style.opacity = '0'; });
-        await new Promise(r => setTimeout(r, 40));
+        await new Promise(r => later(r, 40));
         for (const { el, text } of items) {
             await wordByWordElement(el, text, msPerWord);
         }
@@ -1529,15 +1554,15 @@
                 if (i >= chars.length) {
                     el.classList.add('tw-done');
                     // Flatten spans back to plain text after animation
-                    setTimeout(() => { el.innerHTML = text; }, 500);
+                    later(() => { el.textContent = text; }, 500);
                     resolve();
                     return;
                 }
                 chars[i].style.animationDelay = '0s';
                 i++;
-                twTimeouts.push(setTimeout(dropNext, msPerChar));
+                twTimeouts.push(later(dropNext, msPerChar));
             }
-            twTimeouts.push(setTimeout(dropNext, 40));
+            twTimeouts.push(later(dropNext, 40));
         });
     }
 
@@ -1558,7 +1583,7 @@
             items.push({ el: bibleVerse, text: bibleVerse.textContent });
 
         items.forEach(({ el }) => { el.style.opacity = '0'; });
-        await new Promise(r => setTimeout(r, 40));
+        await new Promise(r => later(r, 40));
         for (const { el, text } of items) {
             await letterDropElement(el, text, msPerChar);
         }
@@ -1583,7 +1608,7 @@
         }
 
         lowerThird.classList.add(info.cls);
-        setTimeout(() => {
+        later(() => {
             lowerThird.classList.remove('visible');
             clearAnimClasses();
             if (onDone) onDone();
@@ -1600,148 +1625,41 @@
             clearTwTimeouts();
             clearAnimClasses();
             clearInlineStyles();
-            lowerThird.classList.remove('visible');
+            lowerThird.classList.add('visible');
 
             const dur = getEffectiveDuration(name, settings);
             document.documentElement.style.setProperty('--anim-duration', dur + 'ms');
 
-            setTimeout(() => {
-                const info = ANIMS[name] || ANIMS['fade-in'];
-                if (info.cls) lowerThird.classList.add(info.cls);
-                lowerThird.classList.add('visible');
+            // Flush the previous animation so replaying the same class starts a new run.
+            lowerThird.getBoundingClientRect();
+            const info = ANIMS[name] || ANIMS['fade-in'];
+            if (info.cls) lowerThird.classList.add(info.cls);
+            if (name === 'typewriter') {
+                later(async () => {
+                    await runTypewriter(settings);
+                    resolve();
+                }, 80);
+            } else if (name === 'word-by-word') {
+                later(async () => {
+                    await runWordByWord(settings);
+                    resolve();
+                }, 80);
+            } else if (name === 'letter-drop') {
+                later(async () => {
+                    await runLetterDrop(settings);
+                    resolve();
+                }, 80);
+            } else if (name === 'scramble') {
+                later(async () => {
+                    await runScramble(settings);
+                    resolve();
+                }, 80);
+            } else {
+                // resolve after animation duration so rotation waits for it
+                later(resolve, Math.max(dur, 100));
+            }
 
-                if (name === 'typewriter') {
-                    setTimeout(async () => {
-                        await runTypewriter(settings);
-                        resolve();
-                    }, 80);
-                } else if (name === 'word-by-word') {
-                    setTimeout(async () => {
-                        await runWordByWord(settings);
-                        resolve();
-                    }, 80);
-                } else if (name === 'letter-drop') {
-                    setTimeout(async () => {
-                        await runLetterDrop(settings);
-                        resolve();
-                    }, 80);
-                } else if (name === 'scramble') {
-                    setTimeout(async () => {
-                        await runScramble(settings);
-                        resolve();
-                    }, 80);
-                } else {
-                    // resolve after animation duration so rotation waits for it
-                    setTimeout(resolve, Math.max(dur, 100));
-                }
-            }, 50);
         });
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // ROTATION ENGINE — chained setTimeout (NOT setInterval)
-    // Each call plays ONE animation, then schedules the next.
-    // Aborted by setting rotationAborted=true before cancelling timer.
-    // ═══════════════════════════════════════════════════════════════════
-
-    function stopRotation() {
-        rotationAborted = true;
-        if (rotationTimer) { clearTimeout(rotationTimer); rotationTimer = null; }
-        clearTwTimeouts();
-    }
-
-    let _lastRotationAnim = null;
-
-    async function rotationTick(pool, intervalMs, settings) {
-        if (rotationAborted) return;
-        if (!currentState || currentState.mode === 'hidden') return;
-
-        const name = pickRandom(pool, _lastRotationAnim);
-        _lastRotationAnim = name;
-
-        await playEntrance(name, settings);
-
-        if (rotationAborted) return;
-
-        // Schedule NEXT tick only AFTER this animation fully completed
-        rotationTimer = setTimeout(() => {
-            rotationTick(pool, intervalMs, settings);
-        }, intervalMs);
-    }
-
-    function startRotation(settings, playNow) {
-        stopRotation();
-
-        if (!settings?.auto_rotate) return;
-        if (!currentState || currentState.mode === 'hidden') return;
-
-        const pool       = buildPool(settings);
-        const intervalMs = Math.max((settings.rotation_interval || 8), 1) * 1000;
-
-        rotationAborted = false;
-
-        if (playNow) {
-            // Kick off immediately
-            rotationTick(pool, intervalMs, settings);
-        } else {
-            // Just schedule the first tick after one interval
-            rotationTimer = setTimeout(() => {
-                rotationTick(pool, intervalMs, settings);
-            }, intervalMs);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // AUTO SHOW/HIDE CYCLE
-    // ═══════════════════════════════════════════════════════════════════
-
-    function stopCycle() {
-        cycleRunning = false;
-        if (cycleDisplayTimer) { clearTimeout(cycleDisplayTimer); cycleDisplayTimer = null; }
-        if (cycleHideTimer)    { clearTimeout(cycleHideTimer);    cycleHideTimer    = null; }
-    }
-
-    function startCycle(settings) {
-        stopCycle();
-        stopRotation();
-
-        if (!settings?.auto_cycle) return;
-        if (!currentState || currentState.mode === 'hidden') return;
-
-        cycleRunning = true;
-
-        const displayMs = Math.max((settings.display_duration || 30), 1) * 1000;
-        const hideMs    = Math.max((settings.hide_duration    || 10), 1) * 1000;
-        const enterAnim = settings.cycle_enter_animation || 'auto';
-        const exitAnim  = settings.cycle_exit_animation  || 'fade-out-exit';
-
-        // Show phase
-        function showPhase() {
-            if (!cycleRunning) return;
-            const pool = buildPool(settings);
-            const anim = (enterAnim === 'auto') ? pickRandom(pool) : (ANIMS[enterAnim] ? enterAnim : pickRandom(pool));
-
-            playEntrance(anim, settings).then(() => {
-                if (!cycleRunning) return;
-                // Start rotation during display phase
-                if (settings.auto_rotate) startRotation(settings, false);
-                // Schedule hide
-                cycleDisplayTimer = setTimeout(() => {
-                    if (!cycleRunning) return;
-                    stopRotation();
-                    playExit(exitAnim, settings, () => {
-                        if (!cycleRunning) return;
-                        // Hide phase
-                        cycleHideTimer = setTimeout(() => {
-                            if (!cycleRunning) return;
-                            showPhase();
-                        }, hideMs);
-                    });
-                }, displayMs);
-            });
-        }
-
-        showPhase();
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -1765,7 +1683,7 @@
         oc.style.transform  = 'translateY(32px)';
         oc.style.opacity    = '0';
 
-        setTimeout(() => {
+        later(() => {
             applyContent(newState);
             oc.style.transition = 'none';
             oc.style.transform  = 'translateY(-24px)';
@@ -1774,7 +1692,7 @@
             oc.style.transition = 'transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.45s cubic-bezier(0.16,1,0.3,1)';
             oc.style.transform  = 'translateY(0)';
             oc.style.opacity    = '1';
-            setTimeout(() => {
+            later(() => {
                 clearInlineStyles();
                 sceneActive = false;
                 if (onComplete) onComplete();
@@ -1786,151 +1704,83 @@
     // SETTLE — called after any show operation to start the right mode
     // ═══════════════════════════════════════════════════════════════════
 
-    function settle(state) {
-        const s = state.animation_settings;
-        const explicitAnim = state.animation;
-        const isExplicit   = explicitAnim && explicitAnim !== 'auto' && explicitAnim !== 'none' && ANIMS[explicitAnim];
-        const isNone       = explicitAnim === 'none';
-
-        // Always kick off the ticker when in minister mode (it self-guards if disabled/no msgs)
+    async function settle(state) {
+        const settings = state.animation_settings || {};
+        const auto = !state.animation || state.animation === 'auto';
+        const cycling = auto && settings.auto_cycle;
+        const pool = buildPool(settings);
+        let name = cycling ? settings.cycle_enter_animation : state.animation;
+        if (!name || name === 'auto') {
+            name = cycling || settings.auto_rotate ? pickRandom(pool) : 'none';
+        }
+        if (name !== 'none') await playEntrance(name, settings);
+        else lowerThird.classList.add('visible');
+        if (currentState !== state) return;
         startTicker(state);
 
-        if (s?.auto_cycle) {
-            startCycle(s);
-            return;
+        if (auto && settings.auto_rotate) {
+            const interval = Math.max(settings.rotation_interval || 8, 1) * 1000;
+            async function rotate() {
+                if (!tickerRunning) {
+                    name = pickRandom(pool, name);
+                    await playEntrance(name, settings);
+                }
+                if (currentState === state) later(rotate, interval);
+            }
+            later(rotate, interval);
         }
-
-        if (isExplicit) {
-            stopCycle(); stopRotation();
-            playEntrance(explicitAnim, s);
-            return;
-        }
-
-        if (isNone) {
-            stopCycle(); stopRotation();
-            clearAnimClasses(); clearInlineStyles();
-            lowerThird.classList.add('visible');
-            return;
-        }
-
-        // auto rotation — only if enabled
-        stopCycle();
-        if (s?.auto_rotate) {
-            startRotation(s, true);
-        } else {
-            // no rotation, no cycle — just ensure overlay is visible
-            clearAnimClasses(); clearInlineStyles();
-            lowerThird.classList.add('visible');
+        if (cycling) {
+            later(() => {
+                cancelScene();
+                applyContent(state);
+                playExit(settings.cycle_exit_animation || 'fade-out-exit', settings, () => {
+                    later(() => settle(state), Math.max(settings.hide_duration || 10, 1) * 1000);
+                });
+            }, Math.max(settings.display_duration || 30, 1) * 1000);
         }
     }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // SHOULD UPDATE
-    // ═══════════════════════════════════════════════════════════════════
-
-    function shouldUpdate(s) {
-        if (!currentState) return true;
-        if (s.version !== undefined && s.version > currentVersion) return true;
-        return JSON.stringify(currentState) !== JSON.stringify(s);
-    }
-
-    function contentKey(s) {
-        return JSON.stringify({ mode: s.mode, m: s.minister, ser: s.sermon });
-    }
-
-    function settingsKey(s) {
-        const a = s?.animation_settings;
-        if (!a) return '';
-        return JSON.stringify(a);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // MAIN UPDATE — called on every poll
-    // ═══════════════════════════════════════════════════════════════════
 
     function updateDisplay(state) {
-        if (!state || !shouldUpdate(state)) return;
-
-        const isFirst   = (currentState === null);
-        const wasHidden = !currentState || currentState.mode === 'hidden';
-
-        const prevContent  = currentState ? contentKey(currentState)  : null;
-        const prevSettings = currentState ? settingsKey(currentState)  : '';
-        const prevAnim     = currentState ? (currentState.animation || 'auto') : 'auto';
-
-        const newContent    = contentKey(state);
-        const newSettingsKey = settingsKey(state);
-        const contentChanged  = prevContent !== newContent;
-        const settingsChanged = prevSettings !== newSettingsKey;
-        const animChanged     = prevAnim !== (state.animation || 'auto');
-
-        // Commit
-        currentState = state;
-        if (state.version !== undefined) currentVersion = state.version;
+        if (!state || state.version <= currentVersion) return;
+        const switching = currentState && currentState.mode !== 'hidden' &&
+            state.mode !== 'hidden' && lowerThird.classList.contains('visible') &&
+            (state.mode !== currentState.mode ||
+             JSON.stringify(state[state.mode]) !== JSON.stringify(currentState[state.mode]));
+        cancelScene();
         if (state.colors) applyColors(state.colors);
-
-        const s = state.animation_settings;
-
-        // ── A. Hidden ──────────────────────────────────────────────
+        currentState = state;
         if (state.mode === 'hidden') {
-            stopCycle(); stopRotation(); clearTwTimeouts(); stopTicker();
             lowerThird.classList.remove('visible');
-            clearAnimClasses(); clearInlineStyles();
-            return;
-        }
-
-        // ── B. First show / coming out of hidden ───────────────────
-        if (isFirst || wasHidden) {
+        } else if (switching) {
+            sceneSwitch(state, () => settle(state));
+        } else {
             applyContent(state);
             settle(state);
-            return;
         }
-
-        // ── C. Content changed while live ─────────────────────────
-        if (contentChanged) {
-            stopCycle(); stopRotation(); clearTwTimeouts(); stopTicker();
-            sceneSwitch(state, () => settle(state));
-            return;
-        }
-
-        // ── D. Animation field changed ─────────────────────────────
-        if (animChanged) {
-            stopCycle(); stopRotation();
-            settle(state);
-            return;
-        }
-
-        // ── E. Settings changed (admin saved) ─────────────────────
-        if (settingsChanged) {
-            // Restart ticker with new settings (always — admin just changed something)
-            stopTicker();
-            startTicker(state);
-
-            // Restart animation mode based on new settings
-            if (s?.auto_cycle) {
-                stopRotation();
-                startCycle(s);
-            } else if (s?.auto_rotate) {
-                stopCycle();
-                startRotation(s, false); // don't re-play entrance, just reset timer
-            } else {
-                // Neither cycle nor rotation — stop both, keep overlay as-is
-                stopCycle();
-                stopRotation();
-                clearAnimClasses();
-                clearInlineStyles();
-                lowerThird.classList.add('visible');
-            }
-            return;
-        }
-
-        // ── F. Colors / church only ────────────────────────────────
-        // applyColors already ran — nothing else needed
+        currentVersion = state.version;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // POLLING
-    // ═══════════════════════════════════════════════════════════════════
+    let polling = false;
+    let lastConfirmation = 0;
+    let confirmedVersion = -1;
+    async function confirmDisplay() {
+        if (sceneActive || !currentState || document.hidden) return;
+        const hidden = currentState.mode === 'hidden';
+        if (hidden && (confirmedVersion === currentVersion || lowerThird.getClientRects().length)) return;
+        if (confirmedVersion === currentVersion && Date.now() - lastConfirmation < 3000) return;
+        const readable = [mainTitle, secondaryMsg].some(el =>
+            el.textContent.trim() && el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0);
+        if (!hidden && !readable) return;
+        const version = currentVersion;
+        const result = await fetch('/api/overlay/confirm', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({version}), signal: AbortSignal.timeout(3000)
+        });
+        if (result.ok) {
+            confirmedVersion = version;
+            lastConfirmation = Date.now();
+        }
+    }
 
     let pollTimer    = null;
     let pollFailures = 0;
@@ -1941,20 +1791,23 @@
     }
 
     async function poll() {
+        if (polling) return;
+        polling = true;
         try {
-            const res   = await fetch('/api/overlay/state');
+            const res   = await fetch('/api/overlay/state', {cache:'no-store', signal:AbortSignal.timeout(5000)});
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const state = await res.json();
             pollFailures = 0;
             updateConnectionStatus('connected', 'Connected (v' + (state.version ?? currentVersion) + ')');
             updateDisplay(state);
+            confirmDisplay().catch(console.warn);
         } catch (e) {
             pollFailures++;
             updateConnectionStatus(
                 pollFailures > 3 ? 'disconnected' : 'connecting',
                 pollFailures > 3 ? 'Connection lost. Retrying...' : 'Connecting...'
             );
-        }
+        } finally { polling = false; }
     }
 
     function startPolling() {
@@ -1969,7 +1822,7 @@
 
     window.addEventListener('beforeunload', () => {
         if (pollTimer) clearInterval(pollTimer);
-        stopCycle(); stopRotation(); stopTicker();
+        cancelScene();
     });
 
     setTimeout(() => {

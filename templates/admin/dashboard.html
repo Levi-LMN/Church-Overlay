@@ -145,6 +145,7 @@
     const SHOW_ICON  = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
 
     function applyState(state) {
+        if (!state || state.version < currentState.version) return;
         currentState = state;
         const isLive    = state.mode !== 'hidden';
         const card      = document.getElementById('status-card');
@@ -163,6 +164,8 @@
             iconBg.className  = 'w-12 h-12 rounded-xl flex items-center justify-center bg-emerald-100 transition-colors duration-300';
             icon.className    = 'w-6 h-6 text-emerald-600 transition-colors duration-300';
             dot.classList.replace('hidden', 'flex');
+            dot.textContent = state.animation==='auto' && state.animation_settings?.auto_cycle
+                ? 'CYCLING' : state.confirmed ? 'LIVE' : 'PENDING';
 
             // button: red "Hide Display"
             btn.classList.remove('hidden');
@@ -172,10 +175,10 @@
 
             if (state.mode === 'minister' && state.minister) {
                 title.textContent  = state.minister.name;
-                detail.textContent = state.minister.title || '👨‍🏫 Minister live';
+                detail.textContent = state.minister.title || '👨‍🏫 Minister';
             } else if (state.mode === 'sermon' && state.sermon) {
                 title.textContent  = state.sermon.title;
-                detail.textContent = state.sermon.minister_name || '📖 Sermon live';
+                detail.textContent = state.sermon.minister_name || '📖 Sermon';
             }
         } else {
             card.style.borderLeftColor = '#d1d5db';
@@ -184,10 +187,8 @@
             dot.classList.replace('flex', 'hidden');
 
             btn.classList.add('hidden');
-            title.textContent  = 'Overlay Hidden';
-            detail.textContent = 'Nothing is being displayed';
-            title.textContent  = 'Overlay Hidden';
-            detail.textContent = 'Nothing is being displayed';
+            title.textContent = state.confirmed ? 'Overlay Hidden' : 'Hide requested';
+            detail.textContent = state.confirmed ? 'Nothing is being displayed' : 'Waiting for display';
         }
     }
 
@@ -206,7 +207,7 @@
                     method: 'POST', body: JSON.stringify({ mode: 'hidden' })
                 });
                 const data = await res.json();
-                if (res.ok) { applyState(data.state); showToast('Overlay hidden', 'info'); }
+                if (res.ok) { applyState(data.state); showToast('Hide requested', 'info'); }
                 else showToast('Failed to hide overlay', 'error');
             } else {
                 showToast('Use the Control Panel to select content to display', 'info');
@@ -219,12 +220,19 @@
     }
 
     // Poll state every 3 s so dashboard stays in sync with control panel
+    let polling = false;
     async function pollState() {
+        if (busy || polling) return;
+        polling = true;
+        const before = currentState;
         try {
-            const res   = await fetch('/api/overlay/state');
+            const res   = await fetch('/api/overlay/state', {signal:AbortSignal.timeout(5000)});
+            if (!res.ok) throw new Error();
             const state = await res.json();
-            applyState(state);
-        } catch(e) {}
+            if (!busy && before === currentState) applyState(state);
+        } catch(e) {
+            if (before === currentState) document.getElementById('live-dot').textContent = 'UNKNOWN';
+        } finally { polling = false; }
     }
 
     // Init immediately then poll

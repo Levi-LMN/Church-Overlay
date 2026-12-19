@@ -9,8 +9,6 @@ WHY THIS FILE EXISTS:
   from the same stable module.
 """
 
-import threading
-import time
 
 from authlib.integrations.flask_client import OAuth
 from flask_login import LoginManager
@@ -26,20 +24,6 @@ oauth         = OAuth()
 csrf          = CSRFProtect()
 
 # ---------------------------------------------------------------------------
-# Global overlay state
+# Admin account
 # ---------------------------------------------------------------------------
 ADMIN_EMAIL = 'mukuhalevi@gmail.com'
-
-overlay_state = {
-    'mode': 'hidden',
-    'minister': None,
-    'sermon': None,
-    'church': None,
-    'animation': 'auto',
-    'animation_settings': {},
-    'colors': {},
-    'version': 0,
-    'timestamp': time.time()
-}
-
-state_lock = threading.Lock()

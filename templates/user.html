@@ -4,8 +4,20 @@
 {% block extra_head %}
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
+    :root { --dock: calc(80px + env(safe-area-inset-bottom)); scroll-padding: 72px 0 var(--dock); }
+    .page-shell { padding-bottom: var(--dock); }
+    .select-field { min-width: 0; }
+    .bottom-bar .btn { min-height: 46px; }
+    .col-right > .card { flex-shrink: 0; }
+    #mobile-status-label { font-weight: 700; }
+    .bottom-bar[data-status="live"] #mobile-status-label { color: #047857; }
+    .bottom-bar[data-status="pending"] #mobile-status-label { color: #92400e; }
+    @media(max-width:420px) {
+        .bottom-bar .btn { padding-inline: 10px !important; font-size: 14px !important; }
+        .bottom-bar .bottom-bar-inner { gap: 6px; }
+    }
     * { box-sizing: border-box; }
-    body { font-family: 'Inter', sans-serif; background: #f1f5f9; padding-bottom: 80px; }
+    body { font-family: 'Inter', sans-serif; background: #f1f5f9; padding-bottom: 0; }
 
     .card { background: white; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
@@ -45,9 +57,6 @@
     .mode-btn.active-minister { background:white; color:#1d4ed8; box-shadow:0 2px 8px rgba(0,0,0,.1); }
     .mode-btn.active-sermon   { background:white; color:#7c3aed; box-shadow:0 2px 8px rgba(0,0,0,.1); }
 
-    .status-banner { display:flex; align-items:center; gap:10px; padding:14px 16px; border-radius:12px; border:2px solid; transition:all .3s; }
-    .status-banner.off  { border-color:#e2e8f0; background:#f8fafc; }
-    .status-banner.live { border-color:#10b981; background:linear-gradient(135deg,#f0fdf4,#ecfdf5); }
 
     .status-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; font-size:12px; font-weight:700; }
     .status-pill.live { background:#dcfce7; color:#15803d; }
@@ -100,8 +109,9 @@
        DESKTOP ≥960px — proper two-column layout
     ══════════════════════════════════════════════════════ */
     @media(min-width:960px) {
-        body { padding-bottom: 0; }
-        .bottom-bar  { display: none; }
+
+        .bottom-bar-inner { max-width: 1152px; }
+        .bottom-bar .btn { min-width: 144px; }
         .mobile-only { display: none !important; }
 
         .page-shell {
@@ -109,7 +119,7 @@
             grid-template-columns: 1fr 360px;
             max-width: 1200px;
             margin: 0 auto;
-            min-height: calc(100vh - 61px);
+            min-height: calc(100vh - 61px - var(--dock));
         }
 
         /* Left: scrollable content selection */
@@ -131,20 +141,16 @@
             background: #f8fafc;
             position: sticky;
             top: 61px;
-            height: calc(100vh - 61px);
+            height: calc(100vh - 61px - var(--dock));
             overflow-y: auto;
         }
     }
 
     @media(max-width:959px) {
         .page-shell { display: block; }
-        .col-left, .col-right { display: contents; }
-        .page-shell > .col-left > *,
-        .page-shell > .col-right > * {
-            margin: 8px 16px;
-        }
-        /* On mobile col-right items get interleaved into normal flow —
-           but we want sidebar items after the main content */
+        .col-left { display: contents; }
+        .col-right { display: none; }
+        .page-shell > .col-left > * { margin: 8px 16px; }
     }
 </style>
 {% endblock %}
@@ -206,25 +212,6 @@
         <!-- ═════ LEFT COLUMN — content selection ═════ -->
         <div class="col-left">
 
-            <!-- 1. Status / live indicator -->
-            <div class="card p-4" id="master-control">
-                <div class="status-banner off" id="status-banner">
-                    <div class="flex-1 min-w-0">
-                        <p class="font-bold text-base text-gray-700" id="status-label">Overlay is Off</p>
-                        <p class="text-sm text-gray-400 mt-0.5 truncate" id="live-content-preview">Nothing displaying</p>
-                    </div>
-                    <!-- Desktop Go Live / Hide buttons inside status card -->
-                    <div class="hidden sm:flex items-center gap-2 flex-shrink-0">
-                        <button id="go-live-btn-desk" onclick="goLive()" class="btn btn-live" style="padding:11px 22px;font-size:14px;" disabled>
-                            ▶ Go Live
-                        </button>
-                        <button id="hide-btn-desk" onclick="hideOverlay()" class="btn btn-hide" style="padding:11px 22px;font-size:14px;display:none;">
-                            ✕ Hide
-                        </button>
-                    </div>
-                </div>
-            </div>
-
             <!-- 2. Mobile-only: preview card (above mode toggle) -->
             <div class="card p-4 mobile-only" id="mobile-ready-card">
                 <p class="section-label" id="mobile-ready-label">⚡ Ready to go live</p>
@@ -235,7 +222,7 @@
                     <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-3">
                         <span style="font-size:16px">📺</span>
                         <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-amber-800">Currently live:</p>
+                            <p class="text-xs font-bold text-amber-800">Current selection</p>
                             <p class="text-xs text-amber-700 font-medium truncate" id="mobile-currently-live-label">—</p>
                         </div>
                         <button onclick="switchLive()" class="btn btn-override flex-shrink-0" style="padding:10px 14px;font-size:13px;">⚡ Switch</button>
@@ -348,23 +335,12 @@
             <div class="card p-4 mobile-only">
                 <p class="section-label">🎬 Animation</p>
                 <div class="flex gap-2 items-end">
-                    <select id="animation-select-mobile" class="select-field" style="font-size:14px;" onchange="document.getElementById('animation-select').value=this.value">
-                        <option value="auto">🔄 Auto</option>
-                        <option value="fade-in">Fade In</option>
-                        <option value="slide-up">Slide Up</option>
-                        <option value="slide-left">Slide Left</option>
-                        <option value="slide-right">Slide Right</option>
-                        <option value="slide-down">Slide Down</option>
-                        <option value="zoom-in">Zoom In</option>
-                        <option value="wave-in">Wave In</option>
-                        <option value="reveal">Reveal</option>
-                        <option value="bounce-in">Bounce In</option>
-                        <option value="typewriter">Typewriter</option>
-                        <option value="none">None</option>
+                    <select aria-label="Entrance animation" id="animation-select-mobile" class="select-field" style="font-size:14px;" onchange="document.getElementById('animation-select').value=this.value">
+                        {% include 'animation_options.html' %}
                     </select>
                     <button onclick="applyAnimation()" class="btn btn-save flex-shrink-0" style="padding:12px 16px;font-size:13px;">Apply</button>
                 </div>
-                <p class="hint mt-2">Changes take effect on the live overlay immediately</p>
+                <p class="hint mt-2">Choose an effect for Go Live, or use Apply to replay it on the current overlay.</p>
             </div>
 
             <div class="card p-4 mobile-only">
@@ -388,7 +364,7 @@
                     <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-3">
                         <span style="font-size:16px">📺</span>
                         <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-amber-800">Currently live:</p>
+                            <p class="text-xs font-bold text-amber-800">Current selection</p>
                             <p class="text-xs text-amber-700 font-medium truncate" id="desk-currently-live-label">—</p>
                         </div>
                         <button onclick="switchLive()" class="btn btn-override flex-shrink-0" style="padding:10px 14px;font-size:13px;">⚡ Switch</button>
@@ -401,23 +377,12 @@
                 <p class="section-label">🎬 Animation</p>
                 <div class="flex gap-2 items-end">
                     <!-- Primary select — JS always reads this one -->
-                    <select id="animation-select" class="select-field" style="font-size:14px;">
-                        <option value="auto">🔄 Auto (Admin setting)</option>
-                        <option value="fade-in">Fade In</option>
-                        <option value="slide-up">Slide Up</option>
-                        <option value="slide-left">Slide Left</option>
-                        <option value="slide-right">Slide Right</option>
-                        <option value="slide-down">Slide Down</option>
-                        <option value="zoom-in">Zoom In</option>
-                        <option value="wave-in">Wave In</option>
-                        <option value="reveal">Reveal</option>
-                        <option value="bounce-in">Bounce In</option>
-                        <option value="typewriter">Typewriter</option>
-                        <option value="none">None</option>
+                    <select aria-label="Entrance animation" id="animation-select" onchange="document.getElementById('animation-select-mobile').value=this.value" class="select-field" style="font-size:14px;">
+                        {% include 'animation_options.html' %}
                     </select>
                     <button onclick="applyAnimation()" class="btn btn-save flex-shrink-0" style="padding:12px 16px;font-size:13px;">Apply</button>
                 </div>
-                <p class="hint mt-2">Changes take effect on the live overlay immediately</p>
+                <p class="hint mt-2">Choose an effect for Go Live, or use Apply to replay it on the current overlay.</p>
             </div>
 
             <!-- C. OBS Browser Source URL -->
@@ -452,11 +417,11 @@
         </div><!-- /col-right -->
     </div><!-- /page-shell -->
 
-    <!-- ── Sticky bottom bar (mobile only) ── -->
-    <div class="bottom-bar">
+    <!-- ── Persistent live controls ── -->
+    <div class="bottom-bar" id="status-banner" role="region" aria-label="Live controls">
         <div class="bottom-bar-inner">
             <div class="flex-1 min-w-0">
-                <p class="font-semibold text-sm text-gray-800 truncate" id="mobile-status-label">Overlay is Off</p>
+                <p class="font-semibold text-sm text-gray-800 truncate" id="mobile-status-label" role="status">Overlay is Off</p>
                 <p class="text-xs text-gray-400 truncate" id="mobile-preview">Nothing displaying</p>
             </div>
             <button id="switch-btn"  onclick="switchLive()" class="btn btn-override flex-shrink-0" style="padding:14px 16px;font-size:15px;display:none;">⚡ Switch</button>
@@ -622,9 +587,11 @@
     function stagedStatus() {
         if (!staged||currentState.mode==='hidden') return 'ready';
         if (staged.type!==currentState.mode) return 'different';
-        if (staged.type==='minister'&&currentState.minister) return staged.data.name===currentState.minister.name?'live':'different';
-        if (staged.type==='sermon'&&currentState.sermon)     return staged.data.title===currentState.sermon.title?'live':'different';
-        return 'ready';
+        const active=currentState[staged.type];
+        if(!active) return 'different';
+        const fields=staged.type==='minister'?['name','title']:['title','minister_name','bible_verse'];
+        if(staged.data.id && staged.data.id!==active.id) return 'different';
+        return fields.every(key=>(staged.data[key] || '')===(active[key] || ''))?'live':'different';
     }
 
     function renderStagedPreview() {
@@ -633,7 +600,7 @@
             if(!staged){el.innerHTML=`<p class="text-sm text-gray-400 text-center py-3">Nothing selected</p>`;return;}
             const s=stagedStatus();
             const statusLine={
-                live:      `<p class="text-xs mt-2 font-semibold text-emerald-600">● This is live now</p>`,
+                live:      `<p class="text-xs mt-2 font-semibold text-emerald-600">● Matches current selection</p>`,
                 different: `<p class="text-xs mt-2 font-semibold text-amber-600">⚡ Ready to switch</p>`,
                 ready:     staged.type==='minister'?`<p class="text-xs mt-2 font-semibold text-blue-600">○ Ready — tap Go Live</p>`:`<p class="text-xs mt-2 font-semibold text-purple-600">○ Ready — tap Go Live</p>`
             }[s];
@@ -652,7 +619,8 @@
         let ll='';
         if(currentState.mode==='minister'&&currentState.minister) ll='👨‍🏫 '+currentState.minister.name+(currentState.minister.title?' · '+currentState.minister.title:'');
         else if(currentState.mode==='sermon'&&currentState.sermon) ll='📖 '+currentState.sermon.title+(currentState.sermon.minister_name?' · '+currentState.sermon.minister_name:'');
-        const hint=show?'⚡ Ready to switch':'⚡ Ready to go live';
+        const hint = !staged ? 'Selection preview' : show ? 'Ready to switch'
+            : s === 'live' ? 'Current selection' : 'Ready to go live';
         const mL=document.getElementById('mobile-ready-label'), dL=document.getElementById('desk-ready-label');
         if(mL)mL.textContent=hint; if(dL)dL.textContent=hint;
         const mB=document.getElementById('mobile-switch-bar'), dB=document.getElementById('desk-switch-bar');
@@ -669,13 +637,10 @@
     // ── Button helpers ───────────────────────────────────────────
     function setLiveBtnState(en) {
         document.getElementById('go-live-btn').disabled=!en;
-        document.getElementById('go-live-btn-desk').disabled=!en;
     }
     function showLiveMode(live) {
         document.getElementById('go-live-btn').style.display      =live?'none':'';
         document.getElementById('hide-btn').style.display         =live?''    :'none';
-        document.getElementById('go-live-btn-desk').style.display =live?'none':'';
-        document.getElementById('hide-btn-desk').style.display    =live?''    :'none';
     }
 
     // ── Overlay actions ──────────────────────────────────────────
@@ -684,10 +649,10 @@
     async function hideOverlay() {
         if(busy)return; busy=true;
         try {
-            const r=await fetch('/api/overlay/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'hidden'})});
+            const r=await fetch('/api/overlay/update',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'hidden'})});
             const d=await r.json();
-            if(r.ok){applyServerState(d.state,true);showToast('Overlay hidden','info');}else showToast('Failed','error');
-        } finally {busy=false;}
+            if(r.ok){applyServerState(d.state,true);showToast('Hide requested','info');}else showToast(d.error || 'Failed','error');
+        } catch(e){showToast("Update unconfirmed. Check display status.","error");} finally {busy=false;}
     }
 
     async function sendToOverlay() {
@@ -707,10 +672,11 @@
                 else{p.sermon_title=staged.data.title;p.minister_name=staged.data.minister_name;p.bible_verse=staged.data.bible_verse;}
             }
             p.animation=anim;
-            const r=await fetch('/api/overlay/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+            p.expected_version=currentState.version;
+            const r=await fetch('/api/overlay/update',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
             const d=await r.json();
-            if(r.ok){applyServerState(d.state,true);showToast('✓ Live!','success');await refreshDropdowns();}else showToast('Failed','error');
-        } finally{busy=false;}
+            if(r.ok){applyServerState(d.state,true);showToast('Sent to display','info');refreshDropdowns();}else showToast(d.error || 'Failed','error');
+        } catch(e){showToast("Update unconfirmed. Check display status.","error");} finally{busy=false;}
     }
 
     async function applyAnimation() {
@@ -720,17 +686,18 @@
         if(currentState.mode==='hidden'){showToast('Will apply when you go live','info');return;}
         if(busy)return; busy=true;
         try {
-            const p={mode:currentState.mode,animation:anim};
+            const p={mode:currentState.mode,animation:anim,expected_version:currentState.version};
             if(currentState.mode==='minister'&&currentState.minister){if(currentState.minister.id)p.minister_id=currentState.minister.id;else{p.minister_name=currentState.minister.name;p.minister_title=currentState.minister.title;}}
             else if(currentState.mode==='sermon'&&currentState.sermon){if(currentState.sermon.id)p.sermon_id=currentState.sermon.id;else{p.sermon_title=currentState.sermon.title;p.minister_name=currentState.sermon.minister_name;p.bible_verse=currentState.sermon.bible_verse;}}
-            const r=await fetch('/api/overlay/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+            const r=await fetch('/api/overlay/update',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
             const d=await r.json();
-            if(r.ok){applyServerState(d.state,true);showToast(`✓ Animation: ${anim==='auto'?'Auto':anim}`,'success');}else showToast('Failed','error');
-        } finally{busy=false;}
+            if(r.ok){applyServerState(d.state,true);showToast(`✓ Animation: ${anim==='auto'?'Auto':anim}`,'success');}else showToast(d.error || 'Failed','error');
+        } catch(e){showToast("Update unconfirmed. Check display status.","error");} finally{busy=false;}
     }
 
     // ── State sync ────────────────────────────────────────────────
     function applyServerState(state, fromAction) {
+        if (!state || state.version < currentState.version) return;
         currentState=state;
         const live=state.mode!=='hidden';
         // Only sync the animation dropdown when responding to a user action
@@ -741,24 +708,22 @@
             const opt=sel.querySelector(`option[value="${state.animation}"]`);
             if(opt){sel.value=state.animation;const mob=document.getElementById('animation-select-mobile');if(mob)mob.value=state.animation;}
         }
-        const banner=document.getElementById('status-banner'),label=document.getElementById('status-label'),pill=document.getElementById('status-pill'),dot=document.getElementById('status-dot'),prev=document.getElementById('live-content-preview');
-        const mlabel=document.getElementById('mobile-status-label'),mprev=document.getElementById('mobile-preview');
-        if(live){
-            banner.className='status-banner live'; label.textContent='Overlay is Live 🟢'; label.className='font-bold text-base text-emerald-700';
-            pill.className='status-pill live'; dot.className='status-dot live'; document.getElementById('status-pill-text').textContent='LIVE';
-            showLiveMode(true);
-            let pt='';
-            if(state.mode==='minister'&&state.minister)pt=state.minister.name+(state.minister.title?' · '+state.minister.title:'');
-            else if(state.mode==='sermon'&&state.sermon)pt=state.sermon.title+(state.sermon.minister_name?' · '+state.sermon.minister_name:'');
-            prev.innerHTML=`<span class="text-sm font-semibold text-emerald-700">${escHtml(pt)}</span>`;
-            if(mlabel)mlabel.textContent='Overlay is Live 🟢'; if(mprev)mprev.textContent=pt;
-        } else {
-            banner.className='status-banner off'; label.textContent='Overlay is Off'; label.className='font-bold text-base text-gray-600';
-            pill.className='status-pill off'; dot.className='status-dot off'; document.getElementById('status-pill-text').textContent='Off';
-            prev.innerHTML='<span class="text-sm text-gray-400">Nothing displaying</span>';
-            showLiveMode(false); setLiveBtnState(!!staged);
-            if(mlabel)mlabel.textContent='Overlay is Off'; if(mprev)mprev.textContent='Nothing displaying';
-        }
+        const cycling=live && state.animation==='auto' && state.animation_settings?.auto_cycle;
+        const verified=live && state.confirmed && !cycling;
+        const status=cycling ? 'Auto show/hide enabled' : verified ? 'Display confirmed'
+            : live ? 'Waiting for display' : state.confirmed ? 'Overlay is Off' : 'Waiting for display to hide';
+        const style=verified?'live':'off';
+        document.getElementById('status-banner').dataset.status=verified?'live':cycling||!state.confirmed?'pending':'off';
+        document.getElementById('status-pill').className='status-pill '+style;
+        document.getElementById('status-dot').className='status-dot '+style;
+        document.getElementById('status-pill-text').textContent=cycling?'CYCLING':verified?'LIVE':state.confirmed?'Off':'Pending';
+        document.getElementById('mobile-status-label').textContent=status;
+        const content=state[state.mode];
+        document.getElementById('mobile-preview').textContent=live
+            ? [content?.name,content?.title,content?.minister_name].filter(Boolean).join(' / ')
+            : !state.confirmed?'Hide requested':'Nothing displaying';
+        showLiveMode(live);
+        setLiveBtnState(!!staged);
         if(staged)renderStagedPreview(); updateOverrideBar();
     }
 
@@ -777,14 +742,26 @@
     }
 
     function startPolling() {
-        setInterval(async()=>{
-            if(busy) return;
+        let polling=false;
+        async function poll(){
+            if(busy || polling) return;
+            polling=true;
+            const before=currentState;
             try {
-                const r=await fetch('/api/overlay/state');
-                const d=await r.json();
-                applyServerState(d,false);
-            } catch(e) {}
-        }, 3000);
+                const r=await fetch('/api/overlay/state',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+                if(!r.ok) throw new Error();
+                const state=await r.json();
+                if(!busy && before===currentState) applyServerState(state,false);
+            } catch(e) {
+                if(!busy && before===currentState) {
+                    applyServerState({...currentState,confirmed:false},false);
+                    document.getElementById('mobile-status-label').textContent='Connection lost';
+                    document.getElementById('status-pill-text').textContent='Unknown';
+                }
+            } finally { polling=false; }
+        }
+        poll();
+        setInterval(poll, 1000);
 
         if (!SESSION_AUTHED) {
             setInterval(checkAuthGate, 5000);

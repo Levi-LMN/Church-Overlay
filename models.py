@@ -123,10 +123,10 @@ class AnimationSettings(db.Model):
     # ── Secondary Messages / Ticker ───────────────────────────────────────
     ticker_enabled          = db.Column(db.Boolean, default=True)
     ticker_duration         = db.Column(db.Integer, default=6)    # seconds each message shows
-    ticker_delay            = db.Column(db.Integer, default=4)    # seconds before first msg appears
+    ticker_delay            = db.Column(db.Integer, default=4)    # minister time before each pass
     ticker_enter_animation  = db.Column(db.String(50), default='fade-in')
     ticker_exit_animation   = db.Column(db.String(50), default='fade-out-exit')
-    # 'loop' = repeat messages forever | 'main' = return to minister subtitle | 'once' = show once and stop
+    # 'loop' repeats while live. 'once' and legacy 'main' return to the minister.
     ticker_end_behavior     = db.Column(db.String(20), default='loop')
 
 
@@ -150,3 +150,11 @@ class ActivityLog(db.Model):
             'timestamp': self.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
             'ip_address': self.ip_address
         }
+
+class OverlaySnapshot(db.Model):
+    """One committed scene shared by all workers and display clients."""
+    id = db.Column(db.Integer, primary_key=True)
+    version = db.Column(db.Integer, nullable=False)
+    scene = db.Column(db.JSON, nullable=False)
+    confirmed_at = db.Column(db.Float)
+    __mapper_args__ = {'version_id_col': version}

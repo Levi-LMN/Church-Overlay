@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template
 from flask_login import current_user
 
-from extensions import overlay_state                           # <- extensions
+from utils.helpers import read_overlay
 from utils.helpers import login_optional, auth_required as check_auth_required
 
 user_bp = Blueprint('user', __name__)
@@ -36,5 +36,5 @@ def panel():
                            temp_ministers=temp_ministers,
                            temp_sermons=temp_sermons,
                            animation_settings=animation_settings,
-                           current_state=overlay_state,
+                           current_state=read_overlay(),
                            auth_required=check_auth_required())

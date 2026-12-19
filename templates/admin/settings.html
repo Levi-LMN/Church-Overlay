@@ -13,12 +13,62 @@
         box-shadow: 0 1px 3px rgba(0,0,0,0.08);
         padding: 24px;
     }
+    .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
     .section-title {
         font-size: 15px;
         font-weight: 700;
         color: #111827;
         margin-bottom: 20px;
     }
+
+    /* Responsive colour grid */
+    .colour-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+    @media (max-width: 600px) { .colour-grid { grid-template-columns: 1fr; } }
+
+    /* Responsive ticker inner grid */
+    .ticker-inner-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        max-width: 900px;
+    }
+    @media (max-width: 700px) { .ticker-inner-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .ticker-inner-grid > [style*="grid-column"] { grid-column: 1 / -1 !important; } }
+
+    /* Responsive cycle-box inner rows */
+    @media (max-width: 600px) {
+        .range-row input[type="number"] { width: 58px !important; }
+        .anim-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    }
+
+    /* Reset button */
+    .btn-reset {
+        background: transparent;
+        border: 1.5px solid #fca5a5;
+        color: #dc2626;
+        font-size: 12px;
+        padding: 5px 12px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.15s;
+        white-space: nowrap;
+    }
+    .btn-reset:hover { background: #fef2f2; border-color: #ef4444; }
 
     .range-row {
         display: flex;
@@ -102,6 +152,8 @@
         color: #374151;
     }
     .exit-sel:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.1); }
+    .beh-opt { min-width: 180px; border-color: #e5e7eb; background: white; }
+    .beh-opt:has(input:checked) { border-color: #10b981; background: #f0fdf4; }
 </style>
 {% endblock %}
 
@@ -128,8 +180,17 @@
 
     <!-- ── Overlay Colours ── -->
     <div class="settings-section">
-        <div class="section-title">🎨 Overlay Colours</div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="section-header">
+            <div class="section-title">🎨 Overlay Colours</div>
+            <button onclick="resetToDefaults()" class="btn-reset">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Reset to Defaults
+            </button>
+        </div>
+        <div class="colour-grid">
             {% set color_fields = [
                 ('church-label-color','Church Label', church.church_label_color if church else '#10b981'),
                 ('accent-color',      'Accent',       church.accent_color if church else '#10b981'),
@@ -167,7 +228,8 @@
                          'bounce-in','rotate-in','reveal','flip-in','drop-in','split-in','pop-in',
                          'neon-on','wipe-up','swoop-in',
                          'elastic-in','blur-in','rise-shine','wipe-right','slam-in','morph-in',
-                         'stretch-in','spotlight','glide-in','unfold','iris-in','tv-on'] %}
+                         'stretch-in','spotlight','glide-in','unfold','iris-in','tv-on',
+                         'drift-in','float-up','diagonal-wipe','center-wipe','curtains','swing-in','roll-in','spring-up','diamond-in','focus-pull'] %}
             <label class="anim-chip {% if a in enabled %}checked{% endif %}">
                 <input type="checkbox" name="anim" value="{{ a }}"
                        {% if a in enabled %}checked{% endif %}>
@@ -367,7 +429,7 @@
             These settings control global timing and behaviour.
         </p>
 
-        <div class="grid gap-5" style="grid-template-columns: 1fr 1fr; max-width: 900px;">
+        <div class="ticker-inner-grid gap-5">
 
             <!-- Enable toggle -->
             <div style="grid-column: 1 / -1;">
@@ -383,13 +445,13 @@
                 </div>
             </div>
 
-            <div id="ticker-options" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:20px;
+            <div id="ticker-options" class="ticker-inner-grid" style="grid-column:1/-1;gap:20px;
                 opacity:{% if animation_settings and animation_settings.ticker_enabled %}1{% else %}0.4{% endif %};">
 
                 <!-- Delay before first message -->
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">
-                        Delay before first message appears
+                        Minister display time
                     </label>
                     <div class="range-row">
                         <input type="range" id="ticker-delay-range" min="0" max="30" step="1"
@@ -400,7 +462,7 @@
                                oninput="document.getElementById('ticker-delay-range').value=this.value;updateLabel('ticker-delay','s')">
                         <span class="range-val" id="ticker-delay-lbl">{{ animation_settings.ticker_delay if animation_settings and animation_settings.ticker_delay is not none else 4 }}s</span>
                     </div>
-                    <p class="text-xs text-gray-400 mt-1">How long after the overlay appears before the first secondary message shows</p>
+                    <p class="text-xs text-gray-400 mt-1">How long the minister stays visible before the first message and between repeats. Set to 0 for continuous messages.</p>
                 </div>
 
                 <!-- Duration per message -->
@@ -507,16 +569,12 @@
                 <div style="grid-column:1/-1;">
                     <label class="block text-xs font-semibold text-gray-600 mb-2">After all messages cycle through…</label>
                     <div class="flex flex-wrap gap-3">
-                        {% set cur_beh = animation_settings.ticker_end_behavior if animation_settings and animation_settings.ticker_end_behavior else 'loop' %}
+                        {% set cur_beh = 'once' if animation_settings and animation_settings.ticker_end_behavior in ('once', 'main') else 'loop' %}
                         {% for val, lbl, desc in [
-                            ('loop', '🔁 Loop forever', 'Start the list over from the beginning'),
-                            ('main', '↩ Return to title', 'Show the minister title again and stop rotating'),
-                            ('once', '✋ Show once', 'Play through all messages once, then hide'),
+                            ('loop', 'Repeat while live (recommended)', 'Show the minister, play every message in order, then repeat until you switch or hide the overlay.'),
+                            ('once', 'Play once', 'After the last message, keep the minister on screen.')
                         ] %}
-                        <label class="flex items-start gap-2 cursor-pointer p-3 border-2 rounded-lg flex-1"
-                               style="min-width:180px; border-color:{% if val == cur_beh %}#10b981{% else %}#e5e7eb{% endif %};
-                               background:{% if val == cur_beh %}#f0fdf4{% else %}white{% endif %};"
-                               onclick="document.querySelectorAll('.beh-opt').forEach(l=>l.style.cssText='border-color:#e5e7eb;background:white');this.style.borderColor='#10b981';this.style.background='#f0fdf4'">
+                        <label class="beh-opt flex items-start gap-2 cursor-pointer p-3 border-2 rounded-lg flex-1">
                             <input type="radio" name="ticker-end-behavior" value="{{ val }}"
                                    {% if val == cur_beh %}checked{% endif %}
                                    class="beh-radio mt-0.5 accent-emerald-500 flex-shrink-0">
@@ -685,6 +743,127 @@
         });
         if (res.ok) showToast('Access settings saved', 'success');
         else        showToast('Failed to save', 'error');
+    }
+
+    // ── Reset everything to factory defaults ──────────────────────────
+    const DEFAULTS = {
+        colors: {
+            accent_color:       '#10b981',
+            church_label_color: '#10b981',
+            main_title_color:   '#ffffff',
+            subtitle_color:     'rgba(255, 255, 255, 0.85)',
+            verse_color:        '#10b981',
+        },
+        animation: {
+            auto_rotate:            true,
+            rotation_interval:      8,
+            enabled_animations:     'slide-up,fade-in,slide-left,zoom-in,wave-in',
+            animation_speed:        1.0,
+            typewriter_speed:       50,
+            auto_cycle:             false,
+            display_duration:       30,
+            hide_duration:          10,
+            cycle_enter_animation:  'auto',
+            cycle_exit_animation:   'fade-out-exit',
+            ticker_enabled:         true,
+            ticker_duration:        6,
+            ticker_delay:           4,
+            ticker_enter_animation: 'fade-in',
+            ticker_exit_animation:  'fade-out-exit',
+            ticker_end_behavior:    'loop',
+        }
+    };
+
+    function applyDefaultColors(d) {
+        const map = {
+            'church-label-color': d.church_label_color,
+            'accent-color':       d.accent_color,
+            'main-title-color':   d.main_title_color,
+            'subtitle-color':     d.subtitle_color,
+            'verse-color':        d.verse_color,
+        };
+        for (const [id, val] of Object.entries(map)) {
+            const inp = document.getElementById(id);
+            const pic = document.getElementById(id + '-picker');
+            if (inp) inp.value = val;
+            if (pic && val.startsWith('#')) pic.value = val;
+        }
+    }
+
+    function applyDefaultAnimation(d) {
+        // Rotation
+        const setRange = (base, val) => {
+            const r = document.getElementById(base + '-range');
+            const n = document.getElementById(base);
+            const l = document.getElementById(base + '-lbl');
+            if (r) r.value = val;
+            if (n) n.value = val;
+        };
+        document.getElementById('auto-rotate').checked = d.auto_rotate;
+        setRange('rotation-interval', d.rotation_interval);
+        setRange('animation-duration', d.animation_speed);
+        setRange('typewriter-speed', d.typewriter_speed);
+
+        // Animation chips
+        const defaults = d.enabled_animations.split(',');
+        document.querySelectorAll('input[name="anim"]').forEach(cb => {
+            cb.checked = defaults.includes(cb.value);
+            cb.closest('.anim-chip').classList.toggle('checked', cb.checked);
+        });
+
+        // Auto-cycle
+        const cycleEl = document.getElementById('auto-cycle');
+        cycleEl.checked = d.auto_cycle;
+        document.getElementById('cycle-box').classList.toggle('open', d.auto_cycle);
+        setRange('display-duration', d.display_duration);
+        setRange('hide-duration', d.hide_duration);
+        const exitSel = document.getElementById('exit-animation');
+        if (exitSel) exitSel.value = d.cycle_exit_animation;
+
+        // Ticker
+        const tickerEl = document.getElementById('ticker-enabled');
+        tickerEl.checked = d.ticker_enabled;
+        document.getElementById('ticker-options').style.opacity = d.ticker_enabled ? '1' : '0.4';
+        setRange('ticker-delay', d.ticker_delay);
+        setRange('ticker-duration', d.ticker_duration);
+        const tEnter = document.getElementById('ticker-enter-animation');
+        const tExit  = document.getElementById('ticker-exit-animation');
+        if (tEnter) tEnter.value = d.ticker_enter_animation;
+        if (tExit)  tExit.value  = d.ticker_exit_animation;
+        document.querySelectorAll('input[name="ticker-end-behavior"]').forEach(r => {
+            r.checked = r.value === (d.ticker_end_behavior === 'main' ? 'once' : d.ticker_end_behavior);
+        });
+
+    }
+
+    async function resetToDefaults() {
+        if (!confirm('Reset all colours and animation settings to factory defaults? This cannot be undone.')) return;
+
+        const churchName = document.getElementById('church-name').value.trim() || 'My Church';
+        const churchDesc = document.getElementById('church-desc').value.trim();
+
+        // Apply visually immediately
+        applyDefaultColors(DEFAULTS.colors);
+        applyDefaultAnimation(DEFAULTS.animation);
+
+        // Save colours
+        const r1 = await apiFetch('/api/church', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: churchName,
+                description: churchDesc,
+                ...DEFAULTS.colors
+            })
+        });
+
+        // Save animation settings
+        const r2 = await apiFetch('/api/animation-settings', {
+            method: 'POST',
+            body: JSON.stringify(DEFAULTS.animation)
+        });
+
+        if (r1.ok && r2.ok) showToast('All settings reset to defaults', 'success');
+        else                 showToast('Some settings failed to reset', 'warning');
     }
 </script>
 {% endblock %}

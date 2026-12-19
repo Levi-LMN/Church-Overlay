@@ -5,10 +5,10 @@ from datetime import datetime, timedelta
 from flask import Blueprint, Response, jsonify, make_response, request
 from flask_login import current_user
 
-from extensions import (ADMIN_EMAIL, db, overlay_state, state_lock)
+from extensions import (ADMIN_EMAIL, db)
 from utils.helpers import (admin_required, auth_required as check_auth_required,
                            log_activity, login_optional, no_cache,
-                           notify_state_change)
+                           publish_overlay, read_overlay)
 
 api_bp = Blueprint('api', __name__)
 
@@ -56,13 +56,24 @@ def check_auth():
 @api_bp.route('/overlay/state')
 @no_cache
 def get_overlay_state():
-    with state_lock:
-        state = overlay_state.copy()
+    state = read_overlay()
     response = make_response(jsonify(state))
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
     return response
+
+
+@api_bp.post('/overlay/confirm')
+def confirm_display():
+    from models import OverlaySnapshot
+    version = request.json.get('version')
+    if type(version) is not int:
+        return jsonify(error='Invalid version'), 400
+    OverlaySnapshot.query.filter_by(id=1, version=version).update(
+        {'confirmed_at': time.time()}, synchronize_session=False)
+    db.session.commit()
+    return '', 204
 
 
 @api_bp.route('/overlay/update', methods=['POST'])
@@ -71,138 +82,152 @@ def update_overlay():
     from models import AnimationSettings, Church, Minister, Sermon, TemporaryContent
 
     data = request.json
-    mode = data.get('mode', 'hidden')
+    mode = data.get('mode')
+    if mode not in ('minister', 'sermon', 'hidden'):
+        return jsonify(error='Invalid mode'), 400
 
-    with state_lock:
-        overlay_state['mode'] = mode
-        if 'animation' in data:
-            overlay_state['animation'] = data['animation']
-        details = f"Mode: {mode}"
+    from models import OverlaySnapshot
+    from sqlalchemy.orm.exc import StaleDataError
+    row = db.session.get(OverlaySnapshot, 1)
+    if data.get('expected_version', row.version) != row.version:
+        return jsonify(error='Scene changed. Please retry.'), 409
+    scene = dict(mode=mode, minister=None, sermon=None,
+                 animation=data.get('animation', row.scene['animation']))
+    details = f"Mode: {mode}"
 
-        try:
-            if mode == 'minister':
-                minister_id = data.get('minister_id')
-                temp_id = data.get('temp_minister_id')
+    try:
+        if mode == 'minister':
+            minister_id = data.get('minister_id')
+            temp_id = data.get('temp_minister_id')
 
-                if minister_id:
-                    minister = db.session.get(Minister, minister_id)
-                    if minister:
-                        minister.last_used = datetime.utcnow()
-                        db.session.commit()
-                        overlay_state['minister'] = {
-                            'id': minister.id, 'name': minister.name, 'title': minister.title,
-                            'secondary_messages': [m.to_dict() for m in minister.secondary_messages]
-                        }
-                        details = f"Displayed minister: {minister.name}"
-                elif temp_id:
-                    temp = db.session.get(TemporaryContent, temp_id)
-                    if temp:
-                        temp.last_used = datetime.utcnow()
-                        db.session.commit()
-                        overlay_state['minister'] = {
-                            'temp_id': temp.id, 'name': temp.name, 'title': temp.title
-                        }
-                        details = f"Displayed temp minister: {temp.name}"
-                else:
-                    minister_name  = data.get('minister_name')
-                    minister_title = data.get('minister_title')
-                    if current_user.is_authenticated and minister_name:
-                        temp = (TemporaryContent.query
-                                .filter_by(content_type='minister',
-                                           name=minister_name,
-                                           title=minister_title or '')
-                                .first())
-                        if temp:
-                            temp.last_used = datetime.utcnow()
-                        else:
-                            temp = TemporaryContent(
-                                content_type='minister', name=minister_name,
-                                title=minister_title, created_by=current_user.id,
-                                last_used=datetime.utcnow()
-                            )
-                            db.session.add(temp)
-                        db.session.commit()
-                    overlay_state['minister'] = {'name': minister_name, 'title': minister_title}
-                    details = f"Displayed custom minister: {minister_name}"
-                overlay_state['sermon'] = None
-
-            elif mode == 'sermon':
-                sermon_id = data.get('sermon_id')
-                temp_id   = data.get('temp_sermon_id')
-
-                if sermon_id:
-                    sermon = db.session.get(Sermon, sermon_id)
-                    if sermon:
-                        overlay_state['sermon'] = {
-                            'id': sermon.id, 'minister_name': sermon.minister_name,
-                            'title': sermon.title, 'bible_verse': sermon.bible_verse
-                        }
-                        details = f"Displayed sermon: {sermon.title}"
-                elif temp_id:
-                    temp = db.session.get(TemporaryContent, temp_id)
-                    if temp:
-                        temp.last_used = datetime.utcnow()
-                        db.session.commit()
-                        overlay_state['sermon'] = {
-                            'temp_id': temp.id, 'minister_name': temp.minister_name,
-                            'title': temp.title, 'bible_verse': temp.bible_verse
-                        }
-                        details = f"Displayed temp sermon: {temp.title}"
-                else:
-                    sermon_title   = data.get('sermon_title')
-                    minister_name  = data.get('minister_name')
-                    bible_verse    = data.get('bible_verse')
-                    if current_user.is_authenticated and sermon_title:
-                        temp = (TemporaryContent.query
-                                .filter_by(content_type='sermon',
-                                           title=sermon_title,
-                                           minister_name=minister_name or '',
-                                           bible_verse=bible_verse or '')
-                                .first())
-                        if temp:
-                            temp.last_used = datetime.utcnow()
-                        else:
-                            temp = TemporaryContent(
-                                content_type='sermon', title=sermon_title,
-                                minister_name=minister_name, bible_verse=bible_verse,
-                                created_by=current_user.id, last_used=datetime.utcnow()
-                            )
-                            db.session.add(temp)
-                        db.session.commit()
-                    overlay_state['sermon'] = {
-                        'minister_name': minister_name,
-                        'title': sermon_title,
-                        'bible_verse': bible_verse
+            if minister_id:
+                minister = db.session.get(Minister, minister_id)
+                if minister:
+                    minister.last_used = datetime.utcnow()
+                    db.session.flush()
+                    scene['minister'] = {
+                        'id': minister.id, 'name': minister.name, 'title': minister.title,
+                        'secondary_messages': [m.to_dict() for m in minister.secondary_messages]
                     }
-                    details = f"Displayed custom sermon: {sermon_title}"
-                overlay_state['minister'] = None
+                    details = f"Displayed minister: {minister.name}"
+            elif temp_id:
+                temp = db.session.get(TemporaryContent, temp_id)
+                if temp and temp.content_type == mode:
+                    temp.last_used = datetime.utcnow()
+                    db.session.flush()
+                    scene['minister'] = {
+                        'temp_id': temp.id, 'name': temp.name, 'title': temp.title
+                    }
+                    details = f"Displayed temp minister: {temp.name}"
+            else:
+                minister_name  = data.get('minister_name')
+                minister_title = data.get('minister_title')
+                if current_user.is_authenticated and minister_name:
+                    temp = (TemporaryContent.query
+                            .filter_by(content_type='minister',
+                                       name=minister_name,
+                                       title=minister_title or '')
+                            .first())
+                    if temp:
+                        temp.last_used = datetime.utcnow()
+                    else:
+                        temp = TemporaryContent(
+                            content_type='minister', name=minister_name,
+                            title=minister_title, created_by=current_user.id,
+                            last_used=datetime.utcnow()
+                        )
+                        db.session.add(temp)
+                    db.session.flush()
+                scene['minister'] = {'name': minister_name, 'title': minister_title}
+                details = f"Displayed custom minister: {minister_name}"
+            scene['sermon'] = None
 
-            elif mode == 'hidden':
-                overlay_state['minister'] = None
-                overlay_state['sermon']   = None
-                details = "Overlay hidden"
+        elif mode == 'sermon':
+            sermon_id = data.get('sermon_id')
+            temp_id   = data.get('temp_sermon_id')
 
-            church = Church.query.first()
-            if church:
-                overlay_state['church'] = {'name': church.name, 'description': church.description}
-                overlay_state['colors'] = {
-                    'accent': church.accent_color, 'church_label': church.church_label_color,
-                    'main_title': church.main_title_color, 'subtitle': church.subtitle_color,
-                    'verse': church.verse_color
+            if sermon_id:
+                sermon = db.session.get(Sermon, sermon_id)
+                if sermon:
+                    scene['sermon'] = {
+                        'id': sermon.id, 'minister_name': sermon.minister_name,
+                        'title': sermon.title, 'bible_verse': sermon.bible_verse
+                    }
+                    details = f"Displayed sermon: {sermon.title}"
+            elif temp_id:
+                temp = db.session.get(TemporaryContent, temp_id)
+                if temp and temp.content_type == mode:
+                    temp.last_used = datetime.utcnow()
+                    db.session.flush()
+                    scene['sermon'] = {
+                        'temp_id': temp.id, 'minister_name': temp.minister_name,
+                        'title': temp.title, 'bible_verse': temp.bible_verse
+                    }
+                    details = f"Displayed temp sermon: {temp.title}"
+            else:
+                sermon_title   = data.get('sermon_title')
+                minister_name  = data.get('minister_name')
+                bible_verse    = data.get('bible_verse')
+                if current_user.is_authenticated and sermon_title:
+                    temp = (TemporaryContent.query
+                            .filter_by(content_type='sermon',
+                                       title=sermon_title,
+                                       minister_name=minister_name or '',
+                                       bible_verse=bible_verse or '')
+                            .first())
+                    if temp:
+                        temp.last_used = datetime.utcnow()
+                    else:
+                        temp = TemporaryContent(
+                            content_type='sermon', title=sermon_title,
+                            minister_name=minister_name, bible_verse=bible_verse,
+                            created_by=current_user.id, last_used=datetime.utcnow()
+                        )
+                        db.session.add(temp)
+                    db.session.flush()
+                scene['sermon'] = {
+                    'minister_name': minister_name,
+                    'title': sermon_title,
+                    'bible_verse': bible_verse
                 }
+                details = f"Displayed custom sermon: {sermon_title}"
+            scene['minister'] = None
 
-            anim = AnimationSettings.query.first()
-            if anim:
-                overlay_state['animation_settings'] = _anim_to_dict(anim)
+        elif mode == 'hidden':
+            scene['minister'] = None
+            scene['sermon']   = None
+            details = "Overlay hidden"
 
-            log_activity('OVERLAY_UPDATE', details)
+        church = Church.query.first()
+        if church:
+            scene['church'] = {'name': church.name, 'description': church.description}
+            scene['colors'] = {
+                'accent': church.accent_color, 'church_label': church.church_label_color,
+                'main_title': church.main_title_color, 'subtitle': church.subtitle_color,
+                'verse': church.verse_color
+            }
 
-        except Exception as e:
-            print(f"Error updating overlay: {e}")
+        anim = AnimationSettings.query.first()
+        if anim:
+            scene['animation_settings'] = _anim_to_dict(anim)
 
-    notify_state_change()
+        if mode != 'hidden':
+            field = 'name' if mode == 'minister' else 'title'
+            if not ((scene[mode] or {}).get(field) or '').strip():
+                db.session.rollback()
+                return jsonify(error='Content missing or empty'), 400
+        state = publish_overlay(**scene)
+        log_activity('OVERLAY_UPDATE', details)
+    except StaleDataError:
+        db.session.rollback()
+        return jsonify(error='Scene changed. Please retry.'), 409
+    except Exception:
+        db.session.rollback()
+        from flask import current_app
+        current_app.logger.exception('Overlay update failed')
+        return jsonify(error='Overlay update failed'), 500
 
-    response = make_response(jsonify({'success': True, 'state': overlay_state.copy()}))
+    response = make_response(jsonify({'success': True, 'state': state}))
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma'] = 'no-cache'
     return response
@@ -231,17 +256,15 @@ def manage_church():
         church.main_title_color   = data.get('main_title_color', '#ffffff')
         church.subtitle_color     = data.get('subtitle_color', 'rgba(255, 255, 255, 0.85)')
         church.verse_color        = data.get('verse_color', '#10b981')
-        db.session.commit()
+        changes = {}
+        changes['church'] = {'name': church.name, 'description': church.description}
+        changes['colors'] = {
+            'accent': church.accent_color, 'church_label': church.church_label_color,
+            'main_title': church.main_title_color, 'subtitle': church.subtitle_color,
+            'verse': church.verse_color
+        }
 
-        with state_lock:
-            overlay_state['church'] = {'name': church.name, 'description': church.description}
-            overlay_state['colors'] = {
-                'accent': church.accent_color, 'church_label': church.church_label_color,
-                'main_title': church.main_title_color, 'subtitle': church.subtitle_color,
-                'verse': church.verse_color
-            }
-
-        notify_state_change()
+        publish_overlay(**changes)
         log_activity('CHURCH_UPDATE', f"Updated church info: {church.name}")
         return jsonify({'success': True})
 
@@ -509,12 +532,10 @@ def manage_animation_settings():
         settings.ticker_enter_animation = data.get('ticker_enter_animation', 'fade-in')
         settings.ticker_exit_animation  = data.get('ticker_exit_animation', 'fade-out-exit')
         settings.ticker_end_behavior    = data.get('ticker_end_behavior', 'loop')
-        db.session.commit()
+        changes = {}
+        changes['animation_settings'] = _anim_to_dict(settings)
 
-        with state_lock:
-            overlay_state['animation_settings'] = _anim_to_dict(settings)
-
-        notify_state_change()
+        publish_overlay(**changes)
         log_activity('ANIMATION_SETTINGS_UPDATE', "Updated animation settings")
         return jsonify({'success': True})
 

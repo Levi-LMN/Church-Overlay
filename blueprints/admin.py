@@ -1,7 +1,8 @@
 from flask import Blueprint, render_template, request
 from flask_login import login_required
 
-from extensions import overlay_state, ADMIN_EMAIL
+from extensions import ADMIN_EMAIL
+from utils.helpers import read_overlay
 from utils.helpers import admin_required, cleanup_old_logs
 
 admin_bp = Blueprint('admin', __name__)
@@ -25,7 +26,7 @@ def dashboard():
                            church=church,
                            settings=settings,
                            animation_settings=animation_settings,
-                           current_state=overlay_state,
+                           current_state=read_overlay(),
                            ministers_count=Minister.query.count(),
                            sermons_count=Sermon.query.count(),
                            users_count=User.query.count(),

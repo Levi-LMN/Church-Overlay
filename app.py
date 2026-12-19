@@ -1,10 +1,11 @@
 import os
+import time
 
 from dotenv import load_dotenv
 from flask import Flask, redirect, url_for
 from flask_login import current_user
 
-from extensions import db, login_manager, oauth, csrf, overlay_state, ADMIN_EMAIL
+from extensions import db, login_manager, oauth, csrf, ADMIN_EMAIL
 
 
 def _migrate_animation_settings(app):
@@ -42,7 +43,7 @@ def _migrate_animation_settings(app):
 
 
 def _anim_to_dict(anim):
-    """Convert an AnimationSettings row to the overlay_state dict format."""
+    """Convert an AnimationSettings row to the initial_scene dict format."""
     return {
         'auto_rotate':            anim.auto_rotate,
         'rotation_interval':      anim.rotation_interval,
@@ -149,7 +150,7 @@ def create_app():
     # Database bootstrap
     # ------------------------------------------------------------------
     with app.app_context():
-        from models import Settings, AnimationSettings, Church, User
+        from models import Settings, AnimationSettings, Church, User, OverlaySnapshot
         from utils.helpers import cleanup_old_logs, cleanup_temporary_content
 
         try:
@@ -188,10 +189,15 @@ def create_app():
             cleanup_old_logs()
             cleanup_temporary_content()
 
+            initial_scene = {
+                'mode': 'hidden', 'minister': None, 'sermon': None,
+                'church': None, 'animation': 'none', 'animation_settings': {},
+                'colors': {}, 'timestamp': time.time()
+            }
             church = Church.query.first()
             if church:
-                overlay_state['church'] = {'name': church.name, 'description': church.description}
-                overlay_state['colors'] = {
+                initial_scene['church'] = {'name': church.name, 'description': church.description}
+                initial_scene['colors'] = {
                     'accent':       church.accent_color,
                     'church_label': church.church_label_color,
                     'main_title':   church.main_title_color,
@@ -201,7 +207,11 @@ def create_app():
 
             anim = AnimationSettings.query.first()
             if anim:
-                overlay_state['animation_settings'] = _anim_to_dict(anim)
+                initial_scene['animation_settings'] = _anim_to_dict(anim)
+
+            if db.session.get(OverlaySnapshot, 1) is None:
+                db.session.add(OverlaySnapshot(id=1, scene=initial_scene, confirmed_at=time.time()))
+                db.session.commit()
 
             print("[OK] Database initialised successfully")
 
