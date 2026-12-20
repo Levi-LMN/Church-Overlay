@@ -1,1 +1,51 @@
 # Church-Overlay
+
+## ATEM Mini Pro and mobile control
+
+Run the app on the PC that can reach the ATEM by Ethernet. USB remains available to OBS.
+Use a trusted production network. When login is off, anyone who can reach the panel
+can operate the cameras. Keep the server off guest Wi-Fi and the public internet.
+
+1. On this Windows PC, double-click **Start Production.cmd** and keep the window open.
+   For a new install, create a Python 3.12 virtual environment named `venv` and run
+   `venv\Scripts\python.exe -m pip install -r requirements.txt` first.
+2. Sign in as an admin on the PC. Open **Settings → ATEM camera switcher → Find devices**.
+   Select the correct ATEM and press **Save & connect**. If discovery finds nothing,
+   copy the switcher's Ethernet IPv4 address from Blackmagic ATEM Setup. The app saves the
+   chosen address and reconnects to it. A DHCP reservation helps keep the address stable.
+3. If Google sign-in is unavailable, stop the server and launch from the project directory
+   with `venv\Scripts\python.exe -B run.py --atem-ip 192.168.1.240`, replacing the example
+   with the actual switcher IP. This saves the same setting locally.
+4. Join production Wi-Fi on your phone. Open the **Phone panel** URL printed by the launcher.
+   Choose the PC address on that network if multiple addresses appear. The OBS browser
+   source on this PC is `http://127.0.0.1:5000/display/`. Use this same server for the
+   phone and OBS. A separate test server on port 5055 uses a temporary database.
+5. Rehearse before broadcasting. In Manual, confirm Program and Preview
+   against multiview. Change Preview on the physical ATEM and watch the phone follow.
+   Choose a different Preview on the phone and check the ATEM. Test Cut and Auto off air.
+   **Tap to cut** changes Program immediately. **Tap to auto** confirms Preview then
+   triggers the selected hardware transition. **Manual** lets you preview before taking.
+   The browser remembers your choice.
+
+Admins can open Cameras > Camera times to set seconds on air for each input.
+Defaults are 30, 6, 6 and 0. Zero skips an input. Enable at least two.
+Start rotation uses cuts in Manual or Tap to cut, and transitions in Tap to auto.
+It holds the current enabled shot first, then cycles in input order. Timing changes
+apply on the next start. Rotation continues after closing the browser. Stop it from
+any controller or switch manually. A lost connection stops rotation.
+
+For a local practice session, run `Start Rehearsal.cmd` and open
+`http://127.0.0.1:5056/simulator`. The simulated switcher uses test cards,
+allows editing times without sign-in and resets its database on restart.
+
+Camera buttons display source names and selection status. Monitor video on ATEM multiview.
+The panel reads hardware state about four times per second while Cameras is visible.
+After a lost connection allow a few seconds for detection. Unconfirmed commands are never
+replayed. If disconnected, use the physical panel and check the saved IP, network and power.
+The server must reach UDP 9910 on the switcher. Discovery uses local multicast DNS.
+Run one server process with threading so connected phones share the same switcher session.
+
+### Verification
+
+`venv\Scripts\python.exe -B -m unittest discover -s tests` runs the API and local UDP
+switcher tests. `node --test tests/display.test.js` checks overlay timing.

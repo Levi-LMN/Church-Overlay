@@ -1,0 +1,69 @@
+<section id="camera-panel" aria-labelledby="camera-tab" hidden>
+    {% if config.get('ATEM_DEMO') %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 4px 12px;color:#854d0e;font:600 13px system-ui">
+        <span>Simulation · No live output</span>
+        <a href="/simulator" target="_blank" style="text-decoration:underline">Virtual ATEM ↗</a>
+    </div>
+    {% endif %}
+    <div class="switcher">
+        <div class="switcher-top">
+            <div><h2 id="atem-model">ATEM Mini Pro</h2><p>Camera switcher</p></div>
+            <span role="status" id="atem-link">Checking</span>
+        </div>
+        <p id="atem-feedback" role="status">Waiting for switcher data</p>
+        <div class="tap-modes" aria-label="Camera tap mode" role="group">
+            <button data-mode="manual">Manual</button>
+            <button data-mode="cut">Tap to cut</button>
+            <button data-mode="auto">Tap to auto</button>
+        </div>
+        {% for bus, title, hint in [('program','Program','Tap to go on air immediately'),('preview','Preview','Choose the next camera')] %}
+        <section class="camera-bank {{ bus }}" aria-label="{{ title }}">
+            <h3>{{ title }} <span id="{{ bus }}-source">—</span></h3>
+            <p id="{{ bus }}-hint">{{ hint }}</p>
+            <div class="camera-grid">
+                {% for n in range(1,5) %}
+                <button type="button" data-action="{{ bus }}" data-input="{{ n }}" disabled>
+                    <strong>{{ n }}</strong><span>Camera {{ n }}</span>
+                </button>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+        <div class="transition-settings">
+            <h3>Transition</h3>
+            <div class="camera-grid">
+                {% for name in ['Mix','Dip','Wipe','DVE'] %}
+                <button type="button" data-action="style" data-input="{{ loop.index0 }}" disabled>{{ name }}</button>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="take-controls">
+            <button type="button" data-action="cut" disabled>Cut</button>
+            <button type="button" data-action="auto" disabled>Auto</button>
+        </div>
+        <div class="rotation">
+            <h3>Auto rotation <span id="rotation-time"></span></h3>
+            <p id="rotation-list"></p>
+            <button id="rotate" data-action="rotate" disabled>Start rotation</button>
+            <p>Runs even if you close this tab. Manual switching stops rotation.</p>
+            {% if config.get('ATEM_DEMO') or (current_user.is_authenticated and current_user.is_admin) %}
+            <details>
+                <summary>Camera times</summary>
+                <p>Seconds on air. Set 0 to skip. Changes apply to the next rotation.</p>
+                <form id="camera-times">
+                    <div class="camera-grid">
+                    {% for n in range(1,5) %}
+                        <label>Cam {{ n }}<input type="number" min="0" max="3600" required inputmode="numeric"></label>
+                    {% endfor %}
+                    </div>
+                    <button type="submit">Save times</button>
+                    <p role="status" id="times-result"></p>
+                </form>
+            </details>
+            {% endif %}
+        </div>
+    </div>
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <a class="atem-setup" href="{{ url_for('admin.settings') }}#atem-setup">Switcher settings</a>
+    {% endif %}
+</section>

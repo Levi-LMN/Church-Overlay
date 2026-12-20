@@ -159,6 +159,26 @@
 
 {% block admin_content %}
 <div class="settings-grid">
+    <section class="settings-section" id="atem-setup" style="grid-column:1/-1;scroll-margin-top:90px">
+        <h2 class="section-title">ATEM camera switcher</h2>
+        <p class="text-sm text-gray-600 mb-3">Connect the switcher by Ethernet to the same network as this server. USB can stay connected for video. Discovery lists nearby Blackmagic devices. Choose your ATEM or enter its address from ATEM Setup.</p>
+        {% if settings.get('require_auth') != 'true' %}
+        <p class="text-sm text-amber-800 mb-3">Login is off. Anyone who can reach this panel can switch cameras once connected. Use a trusted production network or enable login below.</p>
+        {% endif %}
+        <div class="flex items-end gap-2 flex-wrap">
+            <label class="text-xs font-semibold text-gray-600">Switcher IPv4 address
+                <input class="input-field" id="atem-address" placeholder="192.168.1.240" value="{{ settings.get('atem_ip','') }}" autocomplete="off" inputmode="decimal">
+            </label>
+            <button type="button" class="btn btn-primary" id="atem-save">Save &amp; connect</button>
+            <button type="button" class="btn btn-ghost" id="atem-discover">Find devices</button>
+            <button type="button" class="btn btn-ghost" id="atem-disable">Disconnect</button>
+        </div>
+        <div id="atem-results" class="flex flex-wrap gap-2 mt-2"></div>
+        <p role="status" id="atem-note" class="text-sm mt-2"></p>
+        <a class="text-sm font-semibold text-blue-700" href="/user/#cameras">Set rotation times in Cameras &rarr;</a>
+        <p id="atem-health" class="text-sm mt-2 font-semibold"></p>
+    </section>
+    <script defer src="{{ url_for('static', filename='js/atem_setup.js') }}"></script>
 
     <!-- ── Church Info ── -->
     <div class="settings-section">

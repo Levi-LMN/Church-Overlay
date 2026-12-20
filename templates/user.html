@@ -2,7 +2,7 @@
 {% block title %}{{ church.name if church else 'OBS Control' }} — Control Panel{% endblock %}
 
 {% block extra_head %}
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='cameras.css') }}">
 <style>
     :root { --dock: calc(80px + env(safe-area-inset-bottom)); scroll-padding: 72px 0 var(--dock); }
     .page-shell { padding-bottom: var(--dock); }
@@ -175,7 +175,7 @@
                     <h1 class="font-bold text-gray-900 text-base leading-tight">
                         {{ church.name if church else 'OBS Control' }}
                     </h1>
-                    <p class="text-xs text-gray-400 leading-tight hidden sm:block">Overlay Control Panel</p>
+                    <p class="text-xs text-gray-400 leading-tight hidden sm:block">Production control</p>
                 </div>
             </div>
 
@@ -206,8 +206,14 @@
         </div>
     </header>
 
-    <!-- ══ TWO-COLUMN SHELL ════════════════════════════════════════ -->
-    <div class="page-shell">
+    <nav class="production-tabs" aria-label="Production controls">
+        <div>
+            <a href="#overlay" aria-current="page" id="overlay-tab">Overlay</a>
+            <a href="#cameras" id="camera-tab">Cameras</a>
+        </div>
+    </nav>
+    {% include 'cameras.html' %}
+    <div class="page-shell" id="overlay-panel">
 
         <!-- ═════ LEFT COLUMN — content selection ═════ -->
         <div class="col-left">
@@ -431,6 +437,7 @@
     </div>
 </div>
 
+<script defer src="{{ url_for('static', filename='js/cameras.js') }}"></script>
 <script>
     const ministers = [{% for m in ministers %}{id:{{ m.id }},name:{{ m.name|tojson }},title:{{ (m.title or '')|tojson }}},{% endfor %}];
     const sermons   = [{% for s in sermons %}{id:{{ s.id }},title:{{ s.title|tojson }},minister_name:{{ (s.minister_name or '')|tojson }},bible_verse:{{ (s.bible_verse or '')|tojson }}},{% endfor %}];

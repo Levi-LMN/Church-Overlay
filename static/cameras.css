@@ -1,0 +1,77 @@
+.production-tabs {
+    position: sticky; top: 61px; z-index: 40; background: white;
+    border-bottom: 1px solid #dbe2ea; padding: 6px 16px;
+}
+.production-tabs > div {
+    margin: auto; max-width: 480px; display: flex; padding: 3px;
+    background: #f1f5f9; border-radius: 12px;
+}
+.production-tabs a {
+    flex: 1; padding: 9px; text-align: center; font: 600 14px/20px Inter,sans-serif;
+    text-decoration: none; color: #526077; border-radius: 9px;
+}
+.production-tabs [aria-current] { background: white; box-shadow: 0 1px 4px #0f172a20; color: #047857; }
+#overlay-panel[hidden], #status-banner[hidden], #camera-panel[hidden] { display: none; }
+#overlay-panel .col-right { top: 118px; height: calc(100dvh - 118px - var(--dock)); }
+#overlay-panel { min-height: calc(100dvh - 118px - var(--dock)); }
+html:has(.production-tabs) { scroll-padding-top: 125px; }
+#camera-panel { max-width: 680px; margin: auto; padding: 14px 12px max(20px, env(safe-area-inset-bottom)); }
+.switcher {
+    background: #111b2d; color: #f8fafc; padding: clamp(14px,3vw,24px); border-radius: 20px;
+    box-shadow: 0 8px 22px #0f172a1c; font: 500 14px/1.4 Inter, sans-serif;
+}
+.switcher-top,.switcher h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.switcher h2 { font-size: 18px; font-weight: 700; }
+.switcher h3 { font-size: 14px; letter-spacing: .06em; font-weight: 700; text-transform: uppercase; }
+.switcher h3 span { letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+.switcher p { font-size: 12px; color: #bdcbdf; }
+#atem-link { font-size: 12px; padding: 6px 10px; background: #2b384c; border-radius: 20px; }
+#atem-link.connected { color: #78efbf; background: #103c37; }
+#atem-feedback { color: #ffdc91; margin-top: 10px; }
+#atem-feedback:empty { display: none; }
+.camera-bank,.transition-settings { padding-top: 14px; margin-top: 14px; border-top: 1px solid #334259; }
+.camera-grid,.take-controls { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.switcher button {
+    background: #26354c; border: 1px solid #43516a; border-radius: 10px; min-height: 46px;
+    font-weight: 600; padding: 8px 2px; color: white; cursor: pointer; touch-action: manipulation;
+}
+.switcher button:disabled { cursor: default; }
+.switcher[data-offline] button { color: #93a4bd; background: #1c293d; border-color: #35445b; }
+.switcher button:enabled:active { transform: translateY(2px); }
+.switcher button strong { display: block; font-size: 24px; }
+.switcher button span { font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.program h3 { color: #ff949c; }
+.preview h3 { color: #6ee7b7; }
+.program [aria-pressed=true] { background: #c82743; border-color: #ff9da6; }
+.preview [aria-pressed=true] { background: #047857; border-color: #6ee7b7; }
+.transition-settings [aria-pressed=true] { background: #305bb0; border-color: #a4c5ff; }
+.take-controls {
+    grid-template-columns: 1fr 1fr; position: sticky; bottom: 0; background: #111b2d;
+    padding: 10px 0 max(8px,env(safe-area-inset-bottom));
+}
+.take-controls button { min-height: 54px; font-size: 17px; text-transform: uppercase; letter-spacing: .07em; }
+.take-controls button:enabled { background: #f1f5f9; color: #162338; }
+.atem-setup { display: block; text-align: center; margin-top: 15px; color: #047857; font-weight: 600; }
+@media(max-height:740px) {
+    #camera-panel { padding-top: 6px; }
+    .camera-bank,.transition-settings { margin-top: 8px; padding-top: 8px; }
+    .switcher button { padding-block: 5px; }
+    .camera-grid,.take-controls { margin-top: 6px; }
+}
+.tap-modes { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-top:12px; }
+.tap-modes button { font-size:13px; }
+.tap-modes [aria-pressed=true] { color:#111b2d; background:#b7e4ff; }
+.switcher[data-mode=manual] .program .camera-grid,
+.switcher[data-mode=manual] #program-hint,
+.switcher:not([data-mode=manual]) .preview,
+.switcher:not([data-mode=manual]) .take-controls,
+.switcher[data-mode=cut] .transition-settings { display:none; }
+.rotation { border-top:1px solid #334259; margin-top:12px; padding-top:14px; }
+.rotation p { margin:6px 0; }
+.rotation button { width:100%; margin:6px 0; }
+.rotation #rotate:enabled { color:#082824; background:#74e6bf; }
+.rotation #rotate[data-action=stop] { background:#bf2546; color:white; }
+.rotation summary { padding:12px 0; cursor:pointer; }
+.rotation input { width:100%; border-radius:8px; padding:10px 4px; color:#111b2d; background:white; font-size:16px; }
+.rotation label { font-size:12px; }
+#rotation-time { color:#74e6bf; font-variant-numeric:tabular-nums; }

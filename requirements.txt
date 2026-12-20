@@ -5,3 +5,5 @@ Flask-WTF
 authlib
 python-dotenv
 requests
+PyATEMMax==1.0b9
+zeroconf==0.154.1

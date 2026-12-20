@@ -122,6 +122,11 @@ def create_app():
     from blueprints.user    import user_bp
     from blueprints.display import display_bp
     from blueprints.api     import api_bp
+    from blueprints.atem import atem_bp
+    from utils.atem import Switcher
+
+    app.extensions['atem'] = Switcher()
+    app.register_blueprint(atem_bp, url_prefix='/api/atem')
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp,   url_prefix='/admin')
