@@ -1,10 +1,20 @@
-from flask import Blueprint, redirect, render_template, url_for
+from requests.exceptions import RequestException
+from authlib.integrations.base_client import OAuthError
+from flask import Blueprint, current_app, redirect, render_template, url_for
 from flask_login import current_user, login_user, logout_user, login_required
 
 from extensions import oauth          # <- from extensions, NOT from app
 from utils.helpers import log_activity
 
 auth_bp = Blueprint('auth', __name__)
+
+
+@auth_bp.errorhandler(RequestException)
+@auth_bp.errorhandler(OAuthError)
+def google_error(error):
+    current_app.logger.warning('Google sign-in failed (%s)', type(error).__name__)
+    reason = 'google_network' if isinstance(error, RequestException) else 'google_retry'
+    return redirect(url_for('auth.login', reason=reason))
 
 
 @auth_bp.route('/login')
@@ -32,6 +42,9 @@ def authorize():
 
     token = oauth.google.authorize_access_token()
     user_info = token.get('userinfo')
+
+    if not user_info or not user_info.get('email'):
+        return redirect(url_for('auth.login', reason='google_retry'))
 
     user = User.query.filter_by(email=user_info['email']).first()
     if not user:

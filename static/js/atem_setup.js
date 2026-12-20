@@ -2,9 +2,9 @@
     const el = id => document.getElementById('atem-' + id);
     const note = el('note'), ip = el('address'), results = el('results');
     const render = s => {
-        el('health').textContent = s.connected
+        el('health').textContent = serverDescription(s) + ' / ' + (s.connected
             ? [s.model, 'Connected', 'Program ' + s.program, 'Preview ' + s.preview].join(' · ')
-            : s.status === 'Connecting' ? 'Connecting… Check Ethernet and IP if this persists.' : s.status;
+            : networkHelp(s) || s.status);
     };
     async function post(path, body) {
         const r = await fetch('/api/atem/' + path, {

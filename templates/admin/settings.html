@@ -175,9 +175,10 @@
         </div>
         <div id="atem-results" class="flex flex-wrap gap-2 mt-2"></div>
         <p role="status" id="atem-note" class="text-sm mt-2"></p>
-        <a class="text-sm font-semibold text-blue-700" href="/user/#cameras">Set rotation times in Cameras &rarr;</a>
-        <p id="atem-health" class="text-sm mt-2 font-semibold"></p>
+        <p id="atem-health" class="text-sm mt-2 font-semibold" role="status"></p>
+        {% include 'admin/input_plan.html' %}
     </section>
+    <script defer src="{{ url_for('static', filename='js/atem_network.js') }}"></script>
     <script defer src="{{ url_for('static', filename='js/atem_setup.js') }}"></script>
 
     <!-- ── Church Info ── -->
@@ -187,12 +188,12 @@
             <div>
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Church Name *</label>
                 <input id="church-name" class="input-field"
-                       value="{{ church.name if church else '' }}" placeholder="Grace Community Church">
+                       value="{{ church.name if church else '' }}" placeholder="Chrisco Church Thika">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Tagline / Description</label>
                 <input id="church-desc" class="input-field"
-                       value="{{ church.description if church else '' }}" placeholder="Spreading grace and love">
+                       value="{{ church.description if church else '' }}" placeholder="The Joyful Assembly">
             </div>
         </div>
         <button onclick="saveChurch()" class="btn btn-primary mt-5">Save Church Info</button>
@@ -723,7 +724,7 @@
         const res = await apiFetch('/api/church', {
             method: 'POST',
             body: JSON.stringify({
-                name: name || 'My Church',
+                name: name || 'Chrisco Church Thika',
                 description:        document.getElementById('church-desc').value.trim(),
                 accent_color:       document.getElementById('accent-color').value,
                 church_label_color: document.getElementById('church-label-color').value,
@@ -859,7 +860,7 @@
     async function resetToDefaults() {
         if (!confirm('Reset all colours and animation settings to factory defaults? This cannot be undone.')) return;
 
-        const churchName = document.getElementById('church-name').value.trim() || 'My Church';
+        const churchName = document.getElementById('church-name').value.trim() || 'Chrisco Church Thika';
         const churchDesc = document.getElementById('church-desc').value.trim();
 
         // Apply visually immediately

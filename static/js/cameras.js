@@ -12,8 +12,7 @@
     let state, timer, pollRequest, generation = 0, busy = false, expected, warning = '';
     const active = () => !cameras.hidden && !document.hidden;
     const modes = [...pad.querySelectorAll('[data-mode]')], rotate = byId('rotate');
-    const form = byId('camera-times');
-    let mode = localStorage.getItem('camera-tap') || 'manual', timings;
+    let mode = localStorage.getItem('camera-tap') || 'manual';
     function selectMode(next) {
         mode = next;
         pad.dataset.mode = mode;
@@ -27,34 +26,15 @@
         localStorage.setItem('camera-tap', mode);
     });
     selectMode(mode);
-    if (form) form.onsubmit = async e => {
-        e.preventDefault();
-        const result = byId('times-result');
-        try {
-            const seconds = [...form.querySelectorAll('input')].map(i => i.valueAsNumber);
-            const r = await fetch('/api/atem/timings', {
-                method:'POST', headers:{'Content-Type':'application/json','X-ATEM-Control':'1'},
-                body:JSON.stringify({seconds}), signal:AbortSignal.timeout(4000)
-            });
-            const data = await r.json();
-            result.textContent = r.ok ? 'Saved for the next rotation.' : data.error;
-        } catch { result.textContent = 'Could not confirm settings.'; }
-    };
     function draw(data) {
         state = data;
         const ready = !!data.connected;
-        if (data.timings) {
-            if (!timings && form) form.querySelectorAll('input').forEach((el,i) => el.value = data.timings[i]);
-            timings = data.timings;
-        }
+        byId('atem-server').textContent = serverDescription(data);
         const running = data.rotation;
         const method = running?.mode || (mode === 'auto' ? 'auto' : 'cut');
         rotate.dataset.action = running ? 'stop' : 'rotate';
         rotate.textContent = running ? 'Stop rotation' : 'Start rotation with ' + method;
         byId('rotation-time').textContent = running ? method + ' / ' + data.remaining + 's' : '';
-        byId('rotation-list').textContent = (running?.seconds || timings || [])
-            .map((t,i) => t ? (data.labels?.[i] || 'Cam ' + (i+1)) + ' ' + t + 's' : '')
-            .filter(Boolean).join(' / ');
         modes.forEach(b => b.disabled = busy || !!running);
         pad.toggleAttribute('data-offline', !ready);
         link.textContent = data.status;
@@ -71,7 +51,7 @@
                 warning = 'Change unconfirmed. Check the switcher before trying again.';
             expected = null;
         }
-        feedback.textContent = !ready ? tips[data.status] || data.status
+        feedback.textContent = !ready ? networkHelp(data) || tips[data.status] || data.status
             : data.black ? 'Fade to black is active on the switcher.'
             : data.moving ? 'Transition in progress…'
             : busy || data.pending ? 'Waiting for the switcher…' : warning || data.notice || '';
@@ -82,7 +62,7 @@
                 || (action === 'rotate' && data.black)));
             if (input !== undefined) button.setAttribute('aria-pressed', String(ready && data[action] === n));
             const label = button.querySelector('span');
-            if (label) label.textContent = ready ? data.labels[n-1] : 'Camera ' + n;
+            if (label) label.textContent = data.labels?.[n-1] || 'Input ' + n;
         }
     }
     function stopPolling() {

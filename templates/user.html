@@ -437,6 +437,7 @@
     </div>
 </div>
 
+<script defer src="{{ url_for('static', filename='js/atem_network.js') }}"></script>
 <script defer src="{{ url_for('static', filename='js/cameras.js') }}"></script>
 <script>
     const ministers = [{% for m in ministers %}{id:{{ m.id }},name:{{ m.name|tojson }},title:{{ (m.title or '')|tojson }}},{% endfor %}];

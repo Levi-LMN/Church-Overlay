@@ -704,7 +704,7 @@ def update_settings():
     data    = request.json
     changes = []
     for key, value in data.items():
-        if key in ('atem_ip', 'atem_seconds'):
+        if key in ('atem_ip', 'atem_seconds', 'atem_labels'):
             return jsonify(error='Use ATEM setup to configure the switcher'), 400
         setting = Settings.query.filter_by(key=key).first()
         if not setting:

@@ -19,7 +19,7 @@ can operate the cameras. Keep the server off guest Wi-Fi and the public internet
 4. Join production Wi-Fi on your phone. Open the **Phone panel** URL printed by the launcher.
    Choose the PC address on that network if multiple addresses appear. The OBS browser
    source on this PC is `http://127.0.0.1:5000/display/`. Use this same server for the
-   phone and OBS. A separate test server on port 5055 uses a temporary database.
+   phone and OBS.
 5. Rehearse before broadcasting. In Manual, confirm Program and Preview
    against multiview. Change Preview on the physical ATEM and watch the phone follow.
    Choose a different Preview on the phone and check the ATEM. Test Cut and Auto off air.
@@ -27,16 +27,18 @@ can operate the cameras. Keep the server off guest Wi-Fi and the public internet
    triggers the selected hardware transition. **Manual** lets you preview before taking.
    The browser remembers your choice.
 
-Admins can open Cameras > Camera times to set seconds on air for each input.
+Admins can open Admin > Settings > ATEM camera switcher to name each input
+and set its seconds on air. Display names are app-only. Input 4 defaults to Lyrics.
+The server needs a private route to the ATEM. A hosted UI alone cannot bridge
+the church network. The production launcher identifies itself as local, common
+hosting environment markers identify hosted processes, and other deployments
+show an unknown location. Set ATEM_SERVER_MODE=hosted or local to override.
+Only the switcher handshake confirms connectivity.
 Defaults are 30, 6, 6 and 0. Zero skips an input. Enable at least two.
 Start rotation uses cuts in Manual or Tap to cut, and transitions in Tap to auto.
 It holds the current enabled shot first, then cycles in input order. Timing changes
 apply on the next start. Rotation continues after closing the browser. Stop it from
 any controller or switch manually. A lost connection stops rotation.
-
-For a local practice session, run `Start Rehearsal.cmd` and open
-`http://127.0.0.1:5056/simulator`. The simulated switcher uses test cards,
-allows editing times without sign-in and resets its database on restart.
 
 Camera buttons display source names and selection status. Monitor video on ATEM multiview.
 The panel reads hardware state about four times per second while Cameras is visible.

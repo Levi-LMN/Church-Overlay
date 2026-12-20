@@ -1,13 +1,7 @@
 <section id="camera-panel" aria-labelledby="camera-tab" hidden>
-    {% if config.get('ATEM_DEMO') %}
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 4px 12px;color:#854d0e;font:600 13px system-ui">
-        <span>Simulation · No live output</span>
-        <a href="/simulator" target="_blank" style="text-decoration:underline">Virtual ATEM ↗</a>
-    </div>
-    {% endif %}
     <div class="switcher">
         <div class="switcher-top">
-            <div><h2 id="atem-model">ATEM Mini Pro</h2><p>Camera switcher</p></div>
+            <div><h2 id="atem-model">ATEM Mini Pro</h2><p id="atem-server">Checking server</p></div>
             <span role="status" id="atem-link">Checking</span>
         </div>
         <p id="atem-feedback" role="status">Waiting for switcher data</p>
@@ -43,24 +37,8 @@
         </div>
         <div class="rotation">
             <h3>Auto rotation <span id="rotation-time"></span></h3>
-            <p id="rotation-list"></p>
             <button id="rotate" data-action="rotate" disabled>Start rotation</button>
-            <p>Runs even if you close this tab. Manual switching stops rotation.</p>
-            {% if config.get('ATEM_DEMO') or (current_user.is_authenticated and current_user.is_admin) %}
-            <details>
-                <summary>Camera times</summary>
-                <p>Seconds on air. Set 0 to skip. Changes apply to the next rotation.</p>
-                <form id="camera-times">
-                    <div class="camera-grid">
-                    {% for n in range(1,5) %}
-                        <label>Cam {{ n }}<input type="number" min="0" max="3600" required inputmode="numeric"></label>
-                    {% endfor %}
-                    </div>
-                    <button type="submit">Save times</button>
-                    <p role="status" id="times-result"></p>
-                </form>
-            </details>
-            {% endif %}
+            <p>Rotation continues after closing this tab. Switch manually to stop.</p>
         </div>
     </div>
     {% if current_user.is_authenticated and current_user.is_admin %}

@@ -1,4 +1,5 @@
 import json
+import os
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
@@ -36,37 +37,62 @@ def configured():
     return device
 
 
+def camera_settings():
+    rows = dict(db.session.query(Settings.key, Settings.value).filter(
+        Settings.key.in_(['atem_seconds', 'atem_labels'])).all())
+    return dict(timings=json.loads(rows.get('atem_seconds', '[30,6,6,0]')),
+                labels=json.loads(rows['atem_labels']) if 'atem_labels' in rows else
+                ['Camera 1', 'Camera 2', 'Camera 3', 'Lyrics'])
+
+
+def server_mode():
+    override = os.getenv('ATEM_SERVER_MODE', '').lower()
+    if override in ('local', 'hosted'):
+        return override.title()
+    if any(os.getenv(key) for key in ('RENDER_SERVICE_ID', 'RAILWAY_PROJECT_ID',
+                                      'DYNO', 'K_SERVICE', 'FLY_APP_NAME', 'WEBSITE_SITE_NAME')):
+        return 'Hosted'
+    return 'Local' if current_app.config.get('ATEM_LOCAL') else 'Unknown'
+
+
+def present(state, settings=None):
+    state.update(settings or camera_settings(), server=server_mode())
+    return jsonify(state)
+
+
 @atem_bp.get('/state')
 @no_cache
 def state():
-    return jsonify(**configured().state(), timings=timings())
-
-
-def timings():
-    row = Settings.query.filter_by(key='atem_seconds').first()
-    return json.loads(row.value) if row else [30, 6, 6, 0]
+    return present(configured().state())
 
 
 @atem_bp.post('/timings')
 def save_timings():
-    if not current_app.config.get('ATEM_DEMO') and not (current_user.is_authenticated and current_user.is_admin):
+    if not (current_user.is_authenticated and current_user.is_admin):
         return jsonify(error='Admin access required.'), 403
     values = request.json.get('seconds')
     if (not isinstance(values, list) or len(values) != 4
             or not all(type(v) is int and 0 <= v <= 3600 for v in values)
             or sum(bool(v) for v in values) < 2):
         return jsonify(error='Enable at least two cameras. Use whole seconds from 0 to 3600.'), 400
-    row = Settings.query.filter_by(key='atem_seconds').first() or Settings(key='atem_seconds')
-    row.value = json.dumps(values)
-    db.session.add(row)
+    labels = request.json.get('labels', camera_settings()['labels'])
+    if (not isinstance(labels, list) or len(labels) != 4
+            or not all(isinstance(v, str) and 1 <= len(v.strip()) <= 24 for v in labels)):
+        return jsonify(error='Enter four input names, each 1 to 24 characters.'), 400
+    labels = [v.strip() for v in labels]
+    for key, items in [('atem_seconds', values), ('atem_labels', labels)]:
+        row = Settings.query.filter_by(key=key).first() or Settings(key=key)
+        row.value = json.dumps(items, ensure_ascii=False)
+        db.session.add(row)
     db.session.commit()
-    return jsonify(timings=values)
+    return jsonify(timings=values, labels=labels)
 
 
 @atem_bp.post('/command')
 def command():
-    result, status = configured().command(request.json, timings() if request.json.get("action") == "rotate" else None)
-    return jsonify(result), status
+    settings = camera_settings()
+    result, status = configured().command(request.json, settings['timings'])
+    return (present(result, settings) if status < 300 else jsonify(result)), status
 
 
 @atem_bp.post('/setup')
@@ -79,7 +105,7 @@ def setup():
     setting.value = ip
     db.session.add(setting)
     db.session.commit()
-    return jsonify(configured().state())
+    return present(configured().state())
 
 
 @atem_bp.post('/discover')

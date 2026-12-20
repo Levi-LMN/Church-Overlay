@@ -71,7 +71,10 @@ html:has(.production-tabs) { scroll-padding-top: 125px; }
 .rotation button { width:100%; margin:6px 0; }
 .rotation #rotate:enabled { color:#082824; background:#74e6bf; }
 .rotation #rotate[data-action=stop] { background:#bf2546; color:white; }
-.rotation summary { padding:12px 0; cursor:pointer; }
-.rotation input { width:100%; border-radius:8px; padding:10px 4px; color:#111b2d; background:white; font-size:16px; }
-.rotation label { font-size:12px; }
 #rotation-time { color:#74e6bf; font-variant-numeric:tabular-nums; }
+
+.switcher .camera-bank button span { white-space:normal; overflow-wrap:anywhere; font-size:12px; line-height:1.25; }
+.switcher .camera-bank button { min-height:76px; }
+.switcher .camera-bank button[data-input="4"]:not([aria-pressed=true]) { border-color:#9181bc; }
+.switcher .camera-bank h3 span { max-width:70%; text-align:right; }
+.switcher[data-offline] #atem-feedback { padding:10px; border-radius:9px; background:#352c25; }

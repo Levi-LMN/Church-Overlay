@@ -1,0 +1,28 @@
+<style>
+#input-plan { margin-top:22px; border-top:1px solid #dee5ec; padding-top:18px; color:#17253a; font:14px/1.5 system-ui,sans-serif }
+#input-plan h3 { margin:0; font-size:16px; font-weight:700 }
+#input-plan p { color:#526077; margin:5px 0 14px }
+#input-plan .plan-row { display:grid; grid-template-columns:42px minmax(0,1fr) 78px; align-items:center; gap:10px; margin:8px 0 }
+#input-plan .plan-row:first-of-type { color:#536378; font-size:12px; font-weight:600 }
+#input-plan .plan-row b { background:#edf2f8; text-align:center; border-radius:8px; padding:10px 0 }
+#input-plan input { width:100%; min-width:0; box-sizing:border-box; padding:10px 8px; border-radius:8px; border:1px solid #bccbd9; font:16px system-ui; background:white }
+#input-plan button { border:0; border-radius:9px; background:#047857; color:white; font-weight:600; padding:13px 18px; margin-top:8px; cursor:pointer }
+#input-plan button:disabled { opacity:.55 }
+#input-plan [role=status] { font-weight:600; margin-bottom:0 }
+@media(max-width:480px) { #atem-setup { padding:15px } #input-plan button { width:100% } }
+</style>
+<form id="input-plan">
+    <h3>Input names &amp; auto rotation</h3>
+    <p>Names appear on every controller. Enter seconds on air or 0 for manual use only. Timing changes apply to the next rotation.</p>
+    <div class="plan-row"><span>Input</span><span>Display name</span><span>Seconds</span></div>
+    {% for i in range(1,5) %}
+    <div class="plan-row">
+        <b>{{ i }}</b>
+        <input aria-label="Input {{ i }} name" type="text" maxlength="24" required disabled>
+        <input aria-label="Input {{ i }} seconds" type="number" min="0" max="3600" inputmode="numeric" required disabled>
+    </div>
+    {% endfor %}
+    <button disabled>Save inputs &amp; rotation</button>
+    <p role="status" id="plan-note">Loading inputs...</p>
+</form>
+<script defer src="{{ url_for('static', filename='js/input_plan.js') }}"></script>

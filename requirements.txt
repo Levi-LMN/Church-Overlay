@@ -7,3 +7,4 @@ python-dotenv
 requests
 PyATEMMax==1.0b9
 zeroconf==0.154.1
+waitress==3.0.2

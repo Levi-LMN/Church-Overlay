@@ -90,6 +90,51 @@ class LoopbackTest(unittest.TestCase):
         state = self.wait_for(moving=True)
         self.assertEqual(command(dict(action='cut', revision=state['revision']))[1], 409)
 
+    def test_rotation(self):
+        def command(action, **kw):
+            payload = dict(action=action, revision=self.switcher.state()['revision'], **kw)
+            result, status = self.switcher.command(payload, [1,0,1,0])
+            self.assertLess(status, 300, result)
+
+        def receive(code):
+            packet = self.peer.recv(1024)
+            while len(packet) == 12:
+                packet = self.peer.recv(1024)
+            self.assertEqual(packet[16:20], code)
+            return packet
+
+        command('take', input=3)
+        self.assertEqual(receive(b'CPvI')[23], 3)
+        self.send(3, buses(1,3))
+        receive(b'DAut')
+        self.send(4, buses(1,3,moving=True))
+        self.wait_for(moving=True)
+        self.send(5, buses(3,1))
+        self.wait_for(program=3, pending=False)
+        command('rotate', mode='auto')
+        receive(b'DAut')
+        self.send(6, buses(1,3))
+        self.wait_for(program=1, pending=False)
+        self.assertTrue(self.switcher.state()['rotation'])
+        self.send(7, buses(4,3))
+        self.wait_for(program=4, rotation=None)
+        command('rotate', mode='cut')
+        self.assertEqual(receive(b'CPgI')[23], 1)
+        self.send(8, buses(1,3))
+        self.wait_for(program=1, pending=False)
+        start = time.monotonic()
+        self.assertEqual(receive(b'CPgI')[23], 3)
+        self.assertGreater(time.monotonic()-start, .85)
+        self.send(9, buses(3,1))
+        self.wait_for(program=3, pending=False)
+        command('program', input=2)
+        self.assertEqual(receive(b'CPgI')[23], 2)
+        self.send(10, buses(2,1))
+        self.wait_for(program=2, rotation=None)
+        command('rotate', mode='cut')
+        command('stop')
+        self.wait_for(rotation=None)
+
     def test_disconnect_reconnect(self):
         before = self.switcher.state()['revision']
         self.wait_for(connected=False)
@@ -103,6 +148,9 @@ class RoutesTest(unittest.TestCase):
         with patch.dict(os.environ, DATABASE_URL='sqlite:///:memory:'):
             app = create_app()
         client = app.test_client()
+        for path in ('/simulator', '/simulator/state', '/simulator/admin'):
+            self.assertEqual(client.get(path).status_code, 404)
+        self.assertNotIn(b'/simulator', client.get('/user/').data)
         self.assertIn(b'camera-panel', client.get('/user/').data)
         self.assertFalse(client.get('/api/atem/state').json['connected'])
         headers = {'X-ATEM-Control':'1'}
@@ -111,12 +159,24 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(post('command', action='cut').status_code, 503)
         self.assertEqual(post('command', action='program', input=5).status_code, 400)
         self.assertNotEqual(post('setup', ip='').status_code, 200)
+        self.assertNotIn(b'input-plan', client.get('/user/').data)
+        self.assertEqual(client.get('/api/atem/state').json['labels'], ['Camera 1','Camera 2','Camera 3','Lyrics'])
+        with patch.dict(os.environ, ATEM_SERVER_MODE='hosted'):
+            self.assertEqual(client.get('/api/atem/state').json['server'], 'Hosted')
         self.assertEqual(post('timings', seconds=[1,2,0,0]).status_code, 403)
         with client.session_transaction() as session:
             session['_user_id'] = '1'
         self.assertEqual(post('timings', seconds=[1,0,0,0]).status_code, 400)
         self.assertEqual(post('timings', seconds=[30,5,4,0]).status_code, 200)
         self.assertEqual(client.get('/api/atem/state').json['timings'], [30,5,4,0])
+        self.assertIn(b'input-plan', client.get('/admin/settings').data)
+        self.assertNotIn(b'input-plan', client.get('/user/').data)
+        labels = ['Pulpit','Wide','Choir','Lyrics laptop']
+        self.assertEqual(post('timings', seconds=[30,6,6,0], labels=labels).status_code, 200)
+        self.assertEqual(post('timings', seconds=[10,1,1,1], labels=[' ']*4).status_code, 400)
+        state = client.get('/api/atem/state').json
+        self.assertEqual(state['labels'], labels)
+        self.assertEqual(state['timings'], [30,6,6,0])
         self.assertIn(b'atem-address', client.get('/admin/settings').data)
         self.assertEqual(post('setup', ip='8.8.8.8').status_code, 400)
         with patch.object(app.extensions['atem'], 'configure') as configure:
@@ -135,48 +195,3 @@ class RoutesTest(unittest.TestCase):
             guest = app.test_client()
             self.assertEqual(guest.get('/api/atem/state').status_code, 401)
             self.assertEqual(guest.post('/api/atem/command', json={'action':'cut'}, headers=headers).status_code, 401)
-
-
-class RotationTest(unittest.TestCase):
-    def test_switching(self):
-        from utils.atem_simulator import Simulator, RehearsalSwitcher
-        peer = Simulator()
-        self.addCleanup(peer.close)
-        device = RehearsalSwitcher(peer)
-        self.addCleanup(device.close)
-        device.configure('')
-
-        def wait(**fields):
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline:
-                s = device.state()
-                if all(s.get(k) == v for k,v in fields.items()):
-                    return s
-                time.sleep(.02)
-            self.fail((fields, device.state()))
-
-        def send(action, **kw):
-            payload = dict(action=action, revision=device.state()['revision'], **kw)
-            response, code = device.command(payload, [2,0,1,0])
-            self.assertLess(code, 300, response)
-
-        wait(connected=True)
-        send('take', input=3)
-        wait(moving=True)
-        wait(program=3, pending=False)
-        send('rotate', mode='auto')
-        wait(moving=True)
-        wait(program=1, pending=False)
-        self.assertTrue(device.state()['rotation'])
-        peer.press('program', 4)
-        wait(program=4, rotation=None)
-        send('rotate', mode='cut')
-        wait(program=1, pending=False)
-        start = time.monotonic()
-        wait(program=3, pending=False)
-        self.assertGreater(time.monotonic()-start, 1.8)
-        send('program', input=2)
-        wait(program=2, rotation=None)
-        send('rotate', mode='cut')
-        send('stop')
-        wait(rotation=None)

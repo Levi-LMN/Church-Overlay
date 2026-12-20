@@ -170,6 +170,8 @@ def create_app():
                 db.session.add(Settings(key='selected_animation', value='auto'))
             if not User.query.filter_by(email=ADMIN_EMAIL).first():
                 db.session.add(User(email=ADMIN_EMAIL, name='Admin', is_admin=True))
+            if not Church.query.first():
+                db.session.add(Church(name='Chrisco Church Thika', description='The Joyful Assembly'))
             if not AnimationSettings.query.first():
                 db.session.add(AnimationSettings(
                     auto_rotate=True,

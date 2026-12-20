@@ -66,6 +66,8 @@
 </div>
 <script>
     const reasons = {
+        google_network: 'The server could not reach Google. Check the server Internet connection and try again.',
+        google_retry: 'Google sign-in did not finish. Please start again with Continue with Google.',
         auth_enabled: '🔒 This system now requires you to sign in. Please log in with your approved Google account to continue.'
     };
     const param = new URLSearchParams(window.location.search).get('reason');

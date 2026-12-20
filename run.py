@@ -1,18 +1,9 @@
-"""
-run.py  --  Start the development server.
-
-Always run the app with:
-    python run.py
-or for production:
-    gunicorn "run:app"
-
-Do NOT run `python app.py` directly -- that loads app.py as __main__ which
-causes a second import of app.py when blueprints do `from app import ...`,
-creating duplicate, uninitialised extension instances.
-"""
+"""Start the production server with one shared ATEM connection."""
 
 import argparse
 import socket
+
+from waitress import serve
 
 from app import create_app
 from utils.atem import local_address
@@ -20,6 +11,7 @@ from utils.atem import local_address
 app = create_app()
 
 if __name__ == '__main__':
+    app.config['ATEM_LOCAL'] = True
     parser = argparse.ArgumentParser(description='Start the church production panel on the local network.')
     parser.add_argument('--atem-ip', help='Save a switcher address locally when admin sign-in is unavailable')
     args = parser.parse_args()
@@ -40,4 +32,4 @@ if __name__ == '__main__':
                 print(f'Phone panel  http://{ip}:5000/user/#cameras')
     except OSError:
         print('Run ipconfig to find the IPv4 address of this PC.')
-    app.run(debug=False, threaded=True, host='0.0.0.0', port=5000)
+    serve(app, host='0.0.0.0', port=5000, threads=12)
