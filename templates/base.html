@@ -6,8 +6,7 @@
     <title>{% block title %}OBS Overlay System{% endblock %}</title>
     <!-- CSRF token for fetch() requests -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='tailwind.css') }}">
     <style>
         body { font-family: 'Inter', sans-serif; }
         .gradient-bg    { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }

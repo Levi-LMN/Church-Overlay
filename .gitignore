@@ -1,1 +1,6 @@
 .env
+.portable*
+Church-PC*.zip
+!Church-PC-Windows-x64.zip
+__pycache__/
+instance/server.key

@@ -1,0 +1,33 @@
+CHRISCO CHURCH THIKA  /  THE JOYFUL ASSEMBLY
+Windows x64  |  Local service controls
+
+1. Extract ALL files to a short, writable local folder such as Documents\Church.
+   Use the same folder every Sunday. Never run from inside the ZIP.
+2. Plug the ATEM Ethernet port into the production router. Connect the PC to
+   that router by Ethernet or Wi-Fi. Join the same private Wi-Fi on the phone.
+   USB-C may stay connected to the OBS PC for video. Control needs Ethernet.
+3. Double-click START CHURCH.cmd. If Windows asks, allow the app on the
+   trusted private network only. Leave its console open.
+4. First start: choose your ATEM number and press Enter. If none is listed,
+   type its IPv4 address from Blackmagic ATEM Setup. Enter alone skips setup.
+   To change the address, stop the server and run Set up ATEM.cmd.
+5. Scan the QR on the PC with the phone. For multiple adapters choose the
+   production network. Reopen the page at http://127.0.0.1:5000/connect-phone
+   if needed. The phone URL may change after changing Wi-Fi.
+6. In OBS add a Browser source at http://127.0.0.1:5000/display/ (1920 x 1080).
+   Do not use the hosted display URL for the local controls.
+7. Before broadcast, check Connected. Compare Program and Preview with ATEM
+   multiview. Select Preview in Manual mode, test a Cut off air, then check
+   a hardware switch updates the phone. Test Go Live and Hide in OBS.
+8. Stop rotation, hide the overlay, then press Ctrl+C in the server window
+   to stop. To adjust names or times, start with Edit camera names and times.cmd.
+   Default seconds: 30, 6, 6, 0. Lyrics is manual only.
+
+This copy starts with a fresh local database. It does not sync with cPanel.
+No Google credentials are included. Use local controls on a trusted private
+network only. Anyone with network access can operate the controller.
+No port forwarding. Do not expose the server to guest Wi-Fi or the internet.
+Back up the instance folder with the server stopped. Never overwrite it on update.
+If the phone cannot connect, check the PC's network address, private firewall
+permission and whether guest/client isolation blocks devices reaching each other.
+If the ATEM drops out, use its physical buttons and check the network.

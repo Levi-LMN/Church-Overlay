@@ -3,14 +3,13 @@
 import argparse
 import socket
 
-from waitress import serve
-
 from app import create_app
 from utils.atem import local_address
 
 app = create_app()
 
 if __name__ == '__main__':
+    from waitress import serve
     app.config['ATEM_LOCAL'] = True
     parser = argparse.ArgumentParser(description='Start the church production panel on the local network.')
     parser.add_argument('--atem-ip', help='Save a switcher address locally when admin sign-in is unavailable')

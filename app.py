@@ -65,8 +65,8 @@ def _anim_to_dict(anim):
     }
 
 
-def create_app():
-    load_dotenv()
+def create_app(*, env_file=None):
+    load_dotenv(dotenv_path=env_file)
 
     app = Flask(__name__)
 

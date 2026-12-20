@@ -1,5 +1,19 @@
 # Church-Overlay
 
+## Windows church PC
+
+[Download the portable Windows x64 ZIP](https://github.com/Levi-LMN/Church-Overlay/raw/refs/heads/main/Church-PC-Windows-x64.zip).
+Extract all files to a writable folder, then double-click **START CHURCH.cmd**.
+See [the setup guide](READ%20FIRST.txt) for ATEM, phone and OBS instructions.
+The portable copy creates its own local database. Keep the same folder between services.
+It does not sync with cPanel.
+
+## cPanel
+
+Passenger imports `app` from `run.py` without starting Waitress. Set
+`ATEM_SERVER_MODE=hosted` in the Python app environment and restart the app after deployment.
+Back up the hosted database before updating. The repository tracks `instance/obs_overlay.db`.
+
 ## ATEM Mini Pro and mobile control
 
 Run the app on the PC that can reach the ATEM by Ethernet. USB remains available to OBS.

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect phone | Chrisco Church Thika</title>
+<style>
+body{background:#eef3f7;color:#162c3a;font:16px/1.5 system-ui;margin:0}
+main{max-width:650px;margin:28px auto;padding:0 14px}
+article{background:white;padding:24px;border:1px solid #dde5eb;border-radius:18px;margin:14px 0}
+h1,h2,p{margin:0 0 12px}h2{font-size:18px}small{font-weight:700;color:#047857}
+svg{width:210px;height:auto;display:block;margin:auto}
+a{color:#04634d}a.button{display:inline-block;background:#036651;color:white;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600}
+code{overflow-wrap:anywhere}section{text-align:center}summary{cursor:pointer}
+#status{background:#fff0d6;border-radius:8px;padding:10px}#status.ok{background:#cff9e5}
+</style>
+</head>
+<body><main>
+<small>CHRISCO CHURCH THIKA &nbsp; / &nbsp; THE JOYFUL ASSEMBLY</small>
+<h1>Service controls</h1>
+<article>
+<p id="status" role="status">Checking ATEM connection...</p>
+<a class="button" href="/user/#cameras" target="_blank">Open camera controls</a>
+&nbsp; <a href="/user/" target="_blank">Open overlay controls</a>
+</article>
+<article>
+<h2>Connect your phone</h2>
+<p>Join the same private network as this PC. Scan with your phone camera. Keep guest Wi-Fi and mobile data off while testing.</p>
+{% for name,url,svg in links %}
+{% if not loop.first %}<details><summary>Other network &middot; {{ name }}</summary>{% endif %}
+<section>{{ svg|safe }}<b>{{ name }}</b><br><code>{{ url }}</code></section>
+{% if not loop.first %}</details>{% endif %}
+{% else %}Connect the PC to the production router and refresh this page.{% endfor %}
+</article>
+<article><h2>OBS browser source</h2>
+<code>http://127.0.0.1:5000/display/</code>
+<p>Use 1920 &times; 1080. Keep the server window open.</p>
+</article>
+</main>
+<script>
+async function update(){
+    const el=document.getElementById('status');
+    try {
+        const r=await fetch('/api/atem/state',{cache:'no-store',signal:AbortSignal.timeout(3500)});
+        const s=await r.json();
+        el.className=s.connected?'ok':'';
+        el.textContent=s.connected?'ATEM connected / Program '+s.program+' / Preview '+s.preview:
+            'ATEM '+s.status+'. Check Ethernet and the ATEM address. To change it, stop the server and run Set up ATEM.cmd.';
+    } catch {el.className='';el.textContent='Server unavailable. Check the server window.'}
+    setTimeout(update,2000);
+}
+update();
+</script></body></html>
