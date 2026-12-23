@@ -16,6 +16,10 @@ atem_bp = Blueprint('atem', __name__)
 def check_access():
     if auth_required() and not current_user.is_authenticated:
         return jsonify(error='Sign in to control cameras.'), 401
+    if server_mode() == 'Hosted':
+        if request.endpoint == 'atem.state':
+            return jsonify(server='Hosted', connected=False, status='Local only')
+        return jsonify(error='Camera control is available on the church PC only.'), 403
     if request.method == 'POST':
         # Only same-origin JSON from the control panel. No cross-origin preflights.
         if (not request.is_json or request.headers.get('X-ATEM-Control') != '1'
@@ -49,6 +53,10 @@ def server_mode():
     override = os.getenv('ATEM_SERVER_MODE', '').lower()
     if override in ('local', 'hosted'):
         return override.title()
+    if (current_app.config.get('ATEM_HOSTED')
+            or request.host.split(':')[0].lower().rstrip('.') == 'overlay.chriscochurchthika.org'
+            or 'PASSENGER_APP_ROOT' in os.environ):
+        return 'Hosted'
     if any(os.getenv(key) for key in ('RENDER_SERVICE_ID', 'RAILWAY_PROJECT_ID',
                                       'DYNO', 'K_SERVICE', 'FLY_APP_NAME', 'WEBSITE_SITE_NAME')):
         return 'Hosted'

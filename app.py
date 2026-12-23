@@ -122,7 +122,10 @@ def create_app(*, env_file=None):
     from blueprints.user    import user_bp
     from blueprints.display import display_bp
     from blueprints.api     import api_bp
-    from blueprints.atem import atem_bp
+    from blueprints.atem import atem_bp, server_mode
+    from blueprints.library import library_bp
+    app.register_blueprint(library_bp, url_prefix='/library')
+    app.jinja_env.globals['server_mode'] = server_mode
     from utils.atem import Switcher
 
     app.extensions['atem'] = Switcher()

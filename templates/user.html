@@ -212,11 +212,31 @@
             <a href="#cameras" id="camera-tab">Cameras</a>
         </div>
     </nav>
+    {% set hosted = server_mode() == 'Hosted' %}
+    {% if hosted %}
+    <section id="camera-panel" aria-labelledby="camera-tab" hidden>
+        <article class="local-only">
+            <strong>ONLINE PANEL</strong>
+            <h2>Camera controls are on the church PC</h2>
+            <p>The ATEM connects to the local network. You can still manage ministers, sermons and overlays here.</p>
+            <ol>
+                <li>Run <b>START CHURCH.cmd</b> on the church PC.</li>
+                <li>Join the production Wi-Fi and scan the QR code on that PC.</li>
+                <li>Open <b>Cameras</b> on your phone.</li>
+            </ol>
+            <a href="#overlay">Back to overlays</a>
+        </article>
+    </section>
+    {% else %}
     {% include 'cameras.html' %}
+    {% endif %}
     <div class="page-shell" id="overlay-panel">
 
         <!-- ═════ LEFT COLUMN — content selection ═════ -->
         <div class="col-left">
+            {% if not hosted %}
+            <div id="library-info" class="library-info" hidden role="status"></div>
+            {% endif %}
 
             <!-- 2. Mobile-only: preview card (above mode toggle) -->
             <div class="card p-4 mobile-only" id="mobile-ready-card">
@@ -254,7 +274,7 @@
                 <!-- Minister -->
                 <div id="panel-minister" class="content-panel active p-4 space-y-3">
                     <p class="section-label">Choose a minister</p>
-                    {% if ministers or temp_ministers %}
+                    {% if not hosted or ministers or temp_ministers %}
                     <div class="flex gap-2">
                         <select id="minister-dropdown" class="select-field" onchange="onMinisterDropdownChange()" style="font-size:15px;">
                             <option value="">— pick a minister —</option>
@@ -296,7 +316,7 @@
                 <!-- Sermon -->
                 <div id="panel-sermon" class="content-panel p-4 space-y-3">
                     <p class="section-label">Choose a sermon</p>
-                    {% if sermons or temp_sermons %}
+                    {% if not hosted or sermons or temp_sermons %}
                     <div class="flex gap-2">
                         <select id="sermon-dropdown" class="select-field" onchange="onSermonDropdownChange()" style="font-size:15px;">
                             <option value="">— pick a sermon —</option>
@@ -437,7 +457,10 @@
     </div>
 </div>
 
+{% if not hosted %}
+<script defer src="{{ url_for('static', filename='js/library.js') }}"></script>
 <script defer src="{{ url_for('static', filename='js/atem_network.js') }}"></script>
+{% endif %}
 <script defer src="{{ url_for('static', filename='js/cameras.js') }}"></script>
 <script>
     const ministers = [{% for m in ministers %}{id:{{ m.id }},name:{{ m.name|tojson }},title:{{ (m.title or '')|tojson }}},{% endfor %}];
@@ -483,7 +506,8 @@
             const sel=document.getElementById('minister-dropdown'), opt=sel.options[sel.selectedIndex];
             if (!opt||!opt.value) return;
             const [kind,rawId]=opt.value.split('-');
-            staged={type:'minister',data:{id:kind==='saved'?parseInt(rawId):undefined,temp_id:kind==='temp'?parseInt(rawId):undefined,name:opt.dataset.name,title:opt.dataset.title}};
+            const savedId = rawId.startsWith('cloud_') ? rawId : parseInt(rawId);
+            staged={type:'minister',data:{id:kind==='saved'?savedId:undefined,temp_id:kind==='temp'?parseInt(rawId):undefined,name:opt.dataset.name,title:opt.dataset.title}};
             sel.style.borderColor='#1d4ed8'; sel.style.boxShadow='0 0 0 3px rgba(29,78,216,.12)';
             const btn=document.getElementById('btn-sel-minister');
             btn.textContent='✓ Selected';btn.className='btn btn-blue flex-shrink-0';btn.style='padding:12px 16px;font-size:14px;background:#1d4ed8;color:white;border:none;';
@@ -491,7 +515,8 @@
             const sel=document.getElementById('sermon-dropdown'), opt=sel.options[sel.selectedIndex];
             if (!opt||!opt.value) return;
             const [kind,rawId]=opt.value.split('-');
-            staged={type:'sermon',data:{id:kind==='saved'?parseInt(rawId):undefined,temp_id:kind==='temp'?parseInt(rawId):undefined,title:opt.dataset.title,minister_name:opt.dataset.minister,bible_verse:opt.dataset.verse}};
+            const savedId = rawId.startsWith('cloud_') ? rawId : parseInt(rawId);
+            staged={type:'sermon',data:{id:kind==='saved'?savedId:undefined,temp_id:kind==='temp'?parseInt(rawId):undefined,title:opt.dataset.title,minister_name:opt.dataset.minister,bible_verse:opt.dataset.verse}};
             sel.style.borderColor='#7c3aed'; sel.style.boxShadow='0 0 0 3px rgba(124,58,237,.12)';
             const btn=document.getElementById('btn-sel-sermon');
             btn.textContent='✓ Selected';btn.className='btn btn-blue flex-shrink-0';btn.style='padding:12px 16px;font-size:14px;background:#7c3aed;color:white;border:none;';
@@ -559,6 +584,8 @@
     // ── Dropdown refresh ─────────────────────────────────────────
     async function refreshDropdowns() {
         try {
+            const oldMinister = document.getElementById('minister-dropdown')?.value;
+            const oldSermon = document.getElementById('sermon-dropdown')?.value;
             const [mRes,sRes,tRes]=await Promise.all([fetch('/api/ministers'),fetch('/api/sermons'),fetch('/api/temporary-content')]);
             const td=tRes.ok?await tRes.json():{ministers:[],sermons:[]};
             const mSel=document.getElementById('minister-dropdown');
@@ -575,6 +602,9 @@
                 if(td.sermons?.length){const g=document.createElement('optgroup');g.label='🕐 Recently Used';td.sermons.slice(0,5).forEach(t=>{const o=document.createElement('option');o.value=`temp-${t.id}`;o.dataset.title=t.title;o.dataset.minister=t.minister_name||'';o.dataset.verse=t.bible_verse||'';o.textContent=t.title+(t.minister_name?` — ${t.minister_name}`:'');g.appendChild(o);});sSel.appendChild(g);}
                 if(sv&&sSel.querySelector(`option[value="${sv}"]`))sSel.value=sv;
             }
+            window.restoreLibrary?.();
+            if(oldMinister?.startsWith('saved-cloud_') && mSel) mSel.value=oldMinister;
+            if(oldSermon?.startsWith('saved-cloud_') && sSel) sSel.value=oldSermon;
             onMinisterDropdownChange(); onSermonDropdownChange();
         } catch(e) { console.warn('refreshDropdowns failed',e); }
     }

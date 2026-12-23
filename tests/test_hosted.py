@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 class HostedTest(unittest.TestCase):
     def test_passenger_import_without_windows_dependencies(self):
-        with patch.dict(os.environ, DATABASE_URL='sqlite:///:memory:', ATEM_SERVER_MODE='hosted'), \
+        with patch.dict(os.environ, DATABASE_URL='sqlite:///:memory:', ATEM_SERVER_MODE=''), \
                 patch.dict(sys.modules, waitress=None, PyATEMMax=None, zeroconf=None):
             app = runpy.run_path('run.py', run_name='wsgi')['app']
             client = app.test_client()

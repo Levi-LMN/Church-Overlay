@@ -1,0 +1,43 @@
+<section class="settings-section" style="grid-column:1/-1" id="library-link">
+    <h2 class="section-title">Church PC sync</h2>
+    <p>Share saved ministers, ticker messages and sermons with the church PC. The PC checks every minute. Camera control and the live display stay local.</p>
+    <p class="text-sm mt-2">Generate a read-only key, then paste it into Online library on the church PC. A new key replaces the previous one. Revoking a key stops future downloads and leaves the last offline copy on the PC.</p>
+    <div class="flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-primary" id="issue-key">Generate pairing key</button>
+        <button type="button" class="btn btn-ghost" id="revoke-key">Revoke key</button>
+    </div>
+    <div id="pair-result" hidden>
+        <label>Copy this key now. It is shown once.
+            <input id="pair-key" class="input-field" readonly autocomplete="off" onclick="this.select()">
+        </label>
+        <button type="button" id="copy-key" class="btn btn-ghost">Copy key</button>
+    </div>
+    <p role="status" id="key-note"></p>
+</section>
+<script>
+(() => {
+    const el = id => document.getElementById(id);
+    async function change(revoke) {
+        if (!confirm(revoke ? 'Stop new downloads to paired PCs?' : 'Replace any existing pairing key? PCs using the old key will need to reconnect.')) return;
+        el('pair-result').hidden=true;
+        el('pair-key').value='';
+        el('issue-key').disabled=el('revoke-key').disabled=true;
+        try {
+            const r=await fetch('/library/key',{method:'POST',headers:{'Content-Type':'application/json','X-Library':'1'},body:JSON.stringify({revoke})});
+            const data=await r.json();
+            if(!r.ok) throw new Error();
+            el('pair-key').value=data.key || '';
+            el('pair-result').hidden=revoke;
+            el('key-note').textContent=revoke?'Pairing key revoked.':'Keep this key private.';
+        } catch {el('key-note').textContent='Could not update the key. Check your admin session.';}
+        finally {el('issue-key').disabled=el('revoke-key').disabled=false;}
+    }
+    el('issue-key').onclick=()=>change(false);
+    el('revoke-key').onclick=()=>change(true);
+    el('copy-key').onclick=async()=>{
+        el('pair-key').select();
+        try {await navigator.clipboard.writeText(el('pair-key').value);el('key-note').textContent='Copied.';}
+        catch {el('key-note').textContent='Press Ctrl+C to copy.';}
+    };
+})();
+</script>

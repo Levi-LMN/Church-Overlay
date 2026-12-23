@@ -8,7 +8,9 @@ from utils.atem import local_address
 
 app = create_app()
 
-if __name__ == '__main__':
+if __name__ != '__main__':
+    app.config['ATEM_HOSTED'] = True
+else:
     from waitress import serve
     app.config['ATEM_LOCAL'] = True
     parser = argparse.ArgumentParser(description='Start the church production panel on the local network.')
@@ -31,4 +33,6 @@ if __name__ == '__main__':
                 print(f'Phone panel  http://{ip}:5000/user/#cameras')
     except OSError:
         print('Run ipconfig to find the IPv4 address of this PC.')
+    from blueprints.library import start_sync
+    start_sync(app)
     serve(app, host='0.0.0.0', port=5000, threads=12)

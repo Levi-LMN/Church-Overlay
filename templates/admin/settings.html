@@ -159,6 +159,9 @@
 
 {% block admin_content %}
 <div class="settings-grid">
+    {% if server_mode() == 'Hosted' %}
+    {% include 'admin/cloud_link.html' %}
+    {% else %}
     <section class="settings-section" id="atem-setup" style="grid-column:1/-1;scroll-margin-top:90px">
         <h2 class="section-title">ATEM camera switcher</h2>
         <p class="text-sm text-gray-600 mb-3">Connect the switcher by Ethernet to the same network as this server. USB can stay connected for video. Discovery lists nearby Blackmagic devices. Choose your ATEM or enter its address from ATEM Setup.</p>
@@ -181,6 +184,7 @@
     <script defer src="{{ url_for('static', filename='js/atem_network.js') }}"></script>
     <script defer src="{{ url_for('static', filename='js/atem_setup.js') }}"></script>
 
+    {% endif %}
     <!-- ── Church Info ── -->
     <div class="settings-section">
         <div class="section-title">🏛️ Church Information</div>

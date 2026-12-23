@@ -1,7 +1,14 @@
 (() => {
     const byId = id => document.getElementById(id);
     const cameras = byId('camera-panel'), overlay = byId('overlay-panel');
-    const pad = cameras.querySelector('.switcher'), buttons = [...pad.querySelectorAll('[data-action]')];
+    let overlayScroll = 0;
+    const pad = cameras.querySelector('.switcher');
+    if (!pad) {
+        window.addEventListener('hashchange', switchTab);
+        switchTab();
+        return;
+    }
+    const buttons = [...pad.querySelectorAll('[data-action]')];
     const link = byId('atem-link'), feedback = byId('atem-feedback');
     const tips = {
         'Setup needed': 'Ask an admin to connect the switcher in Settings.',
@@ -134,9 +141,12 @@
         draw({status:'Checking'});
         schedule(0);
     }
-    let overlayScroll = 0;
     function switchTab() {
         const camera = location.hash === '#cameras';
+        showTab(camera);
+        if (pad) refresh();
+    }
+    function showTab(camera) {
         if (camera && !overlay.hidden) overlayScroll = window.scrollY;
         overlay.hidden = byId('status-banner').hidden = camera;
         cameras.hidden = !camera;
@@ -145,7 +155,6 @@
         byId('status-pill').hidden = camera;
         byId('status-pill').style.display = camera ? 'none' : '';
         window.scrollTo(0, camera ? 0 : overlayScroll);
-        refresh();
     }
     window.addEventListener('hashchange', switchTab);
     document.addEventListener('visibilitychange', refresh);

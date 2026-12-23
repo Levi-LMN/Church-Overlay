@@ -6,7 +6,24 @@
 Extract all files to a writable folder, then double-click **START CHURCH.cmd**.
 See [the setup guide](READ%20FIRST.txt) for ATEM, phone and OBS instructions.
 The portable copy creates its own local database. Keep the same folder between services.
-It does not sync with cPanel.
+### Pair the online library once
+
+1. Deploy the same version to cPanel and restart Passenger. Sign in at
+   [Admin settings](https://overlay.chriscochurchthika.org/admin/settings#library-link).
+   Under **Church PC sync**, generate a read-only pairing key and copy it.
+2. On the church PC, open [Online library](http://127.0.0.1:5000/library/setup),
+   paste the key and click **Connect library**. Confirm the counts before going offline.
+3. Add or edit saved ministers, ticker messages and sermons online. The PC pulls
+   updates over HTTPS every minute. Open controllers refresh within another 10 seconds.
+   Use **Sync now** to refresh early. Local items, temporary content, accounts,
+   overlays and switcher state are never uploaded. Removing an online item removes
+   it from future choices without changing a live overlay.
+
+The PC stores its pairing key and last good copy under `instance/library.*`.
+Keep this folder private. The online server stores only a key digest. Generating
+another key invalidates the previous key. Revocation does not erase offline copies.
+To upgrade the PC, stop the server and extract the new ZIP into the same folder,
+keeping the instance directory. The ZIP contains no database or credentials.
 
 ## cPanel
 
@@ -43,8 +60,7 @@ can operate the cameras. Keep the server off guest Wi-Fi and the public internet
 
 Admins can open Admin > Settings > ATEM camera switcher to name each input
 and set its seconds on air. Display names are app-only. Input 4 defaults to Lyrics.
-The server needs a private route to the ATEM. A hosted UI alone cannot bridge
-the church network. The production launcher identifies itself as local, common
+Hosted camera commands are disabled. Use the local panel to reach the ATEM. The production launcher identifies itself as local. Passenger, the church domain and common
 hosting environment markers identify hosted processes, and other deployments
 show an unknown location. Set ATEM_SERVER_MODE=hosted or local to override.
 Only the switcher handshake confirms connectivity.

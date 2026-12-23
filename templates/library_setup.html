@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Online library | Church PC{% endblock %}
+{% block body %}
+<main class="local-only" style="max-width:580px;margin:5vh auto">
+<link rel="stylesheet" href="{{ url_for('static', filename='cameras.css') }}">
+<strong>CHURCH PC</strong>
+<h2>Online library</h2>
+<p id="sync-note" role="status">Checking library...</p>
+<p>Open <a target="_blank" rel="noopener" href="https://overlay.chriscochurchthika.org/admin/settings#library-link">online Admin settings</a> and generate a pairing key. Paste it below once. The church PC will check for updates every minute.</p>
+<form id="pair-form">
+<label>Pairing key
+<input type="password" required autocomplete="off" id="token" style="width:100%;padding:12px;border:1px solid #becada;border-radius:9px;margin:8px 0">
+</label>
+<button>Connect library</button>
+<button id="refresh-library" type="button">Sync now</button>
+</form>
+<p id="sync-feedback" role="status"></p>
+<a href="/user/">Open overlay controls</a>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+async function statusInfo(){
+    const data=await (await fetch('/library/status')).json();
+    el('sync-note').textContent=data.status+(data.checked?' / Last copy '+new Date(data.checked*1000).toLocaleString()+' / '+data.ministers.length+' ministers, '+data.sermons.length+' sermons':'');
+}
+async function sync(body){
+    el('sync-feedback').textContent='Connecting...';
+    const controls=Array.from(el('pair-form').elements);
+    controls.forEach(b=>b.disabled=true);
+    try{
+        const r=await fetch('/library/sync',{method:'POST',headers:{'Content-Type':'application/json','X-Library':'1'},body:JSON.stringify(body)});
+        const result=await r.json();
+        el('sync-feedback').textContent=r.ok?'Library updated.':result.error;
+        if(r.ok) el('token').value='';
+        await statusInfo();
+    }catch{el('sync-feedback').textContent='Check the church PC server and try again.';}
+    finally{controls.forEach(b=>b.disabled=false);}
+}
+el('pair-form').onsubmit=e=>{e.preventDefault();sync({key:el('token').value.trim()});};
+el('refresh-library').onclick=()=>sync({});
+statusInfo();
+</script>
+{% endblock %}

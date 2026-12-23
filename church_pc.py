@@ -130,6 +130,8 @@ if __name__ == '__main__':
         if '--inputs' in sys.argv:
             input_settings()
         configure()
+    from blueprints.library import start_sync
+    start_sync(app)
     server = create_server(app, host='0.0.0.0', port=port, threads=12)
     home = f'http://127.0.0.1:{port}/connect-phone'
     print('Open', home)

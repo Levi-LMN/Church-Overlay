@@ -23,7 +23,19 @@ Windows x64  |  Local service controls
    to stop. To adjust names or times, start with Edit camera names and times.cmd.
    Default seconds: 30, 6, 6, 0. Lyrics is manual only.
 
-This copy starts with a fresh local database. It does not sync with cPanel.
+ONLINE LIBRARY (one-time pairing on the church PC)
+Open https://overlay.chriscochurchthika.org/admin/settings#library-link
+as an admin. Under Church PC sync choose Generate pairing key and copy it.
+On http://127.0.0.1:5000/connect-phone click Connect or check library sync.
+Paste the private key and click Connect library. Check the counts.
+Do not generate a new key each Sunday. Use Sync now to refresh immediately.
+
+The PC pulls saved ministers, ticker messages and sermons every minute.
+Edits and deletions update the Online library section. The last successful
+copy works offline. Local changes, camera settings and live state stay local.
+Only connect on trusted PCs. The instance folder contains the key and cache.
+Revoking a key stops downloads but does not erase files on a paired PC.
+A fresh install starts with an empty local database.
 No Google credentials are included. Use local controls on a trusted private
 network only. Anyone with network access can operate the controller.
 No port forwarding. Do not expose the server to guest Wi-Fi or the internet.

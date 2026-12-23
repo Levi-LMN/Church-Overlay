@@ -80,6 +80,7 @@ def confirm_display():
 @login_optional
 def update_overlay():
     from models import AnimationSettings, Church, Minister, Sermon, TemporaryContent
+    from blueprints.library import find_item
 
     data = request.json
     mode = data.get('mode')
@@ -100,7 +101,12 @@ def update_overlay():
             minister_id = data.get('minister_id')
             temp_id = data.get('temp_minister_id')
 
-            if minister_id:
+            if isinstance(minister_id, str) and minister_id.startswith('cloud_'):
+                scene[mode] = find_item(mode, minister_id)
+                if not scene[mode]:
+                    return jsonify(error='Online content changed. Select it again.'), 409
+                details = 'Displayed synced minister'
+            elif minister_id:
                 minister = db.session.get(Minister, minister_id)
                 if minister:
                     minister.last_used = datetime.utcnow()
@@ -146,7 +152,12 @@ def update_overlay():
             sermon_id = data.get('sermon_id')
             temp_id   = data.get('temp_sermon_id')
 
-            if sermon_id:
+            if isinstance(sermon_id, str) and sermon_id.startswith('cloud_'):
+                scene[mode] = find_item(mode, sermon_id)
+                if not scene[mode]:
+                    return jsonify(error='Online content changed. Select it again.'), 409
+                details = 'Displayed synced sermon'
+            elif sermon_id:
                 sermon = db.session.get(Sermon, sermon_id)
                 if sermon:
                     scene['sermon'] = {

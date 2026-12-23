@@ -78,3 +78,14 @@ html:has(.production-tabs) { scroll-padding-top: 125px; }
 .switcher .camera-bank button[data-input="4"]:not([aria-pressed=true]) { border-color:#9181bc; }
 .switcher .camera-bank h3 span { max-width:70%; text-align:right; }
 .switcher[data-offline] #atem-feedback { padding:10px; border-radius:9px; background:#352c25; }
+.local-only { margin:18px 0; padding:clamp(20px,4vw,36px); background:white; border:1px solid #dce5ec; border-radius:18px; color:#16293e; font:15px/1.55 system-ui,sans-serif; box-shadow:0 4px 12px #14274109; }
+.local-only strong { color:#047857; letter-spacing:.1em; font-size:12px; }
+.local-only h2 { margin:8px 0; font-size:23px; font-weight:700; line-height:1.25; }
+.local-only p { color:#526077; margin:12px 0; }
+.local-only ol { list-style:decimal; padding:16px 16px 16px 36px; background:#f2f7fa; border-radius:12px; margin:18px 0; }
+.local-only li { padding:4px 0; }
+.local-only a,.library-info a { color:#047857; font-weight:600; text-decoration:underline; }
+.local-only button { background:#047857; color:white; padding:12px; border-radius:9px; font-weight:600; margin:6px 0; }
+.local-only button:disabled { opacity:.5; }
+.library-info { color:#40526a; font:13px/1.5 system-ui; padding:6px 10px; }
+.library-info a { margin-left:10px; }
